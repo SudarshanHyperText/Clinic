@@ -1,0 +1,162 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { logoutAction } from "@/lib/actions";
+
+const NAV = [
+  { href: "/desk/calendar", label: "Calendar", icon: "calendar" },
+  { href: "/desk/patients", label: "Patients", icon: "people" },
+  { href: "/desk/comms", label: "Communications", icon: "chat" },
+  { href: "/desk/reports", label: "Reports", icon: "chart" },
+  { href: "/desk/billing", label: "Billing", icon: "bill" },
+  { href: "/desk/office", label: "Inventory", icon: "box" },
+  { href: "/desk/settings", label: "Settings", icon: "gear" },
+  { href: "/desk/contact", label: "Contact", icon: "phone" },
+] as const;
+
+function NavIcon({ name }: { name: (typeof NAV)[number]["icon"] }) {
+  const common = {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.75,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  if (name === "calendar") {
+    return (
+      <svg {...common}>
+        <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+        <path d="M8 3.5v3M16 3.5v3M3.5 10h17" />
+      </svg>
+    );
+  }
+  if (name === "people") {
+    return (
+      <svg {...common}>
+        <circle cx="9" cy="8" r="3" />
+        <path d="M3.5 19.5c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5" />
+        <circle cx="17" cy="9" r="2.2" />
+        <path d="M16.2 15c2.2.3 3.8 1.6 4.3 4.5" />
+      </svg>
+    );
+  }
+  if (name === "chat") {
+    return (
+      <svg {...common}>
+        <path d="M5 16.5 3.5 20.5 8 18.8A8.5 8.5 0 1 0 5 16.5Z" />
+      </svg>
+    );
+  }
+  if (name === "chart") {
+    return (
+      <svg {...common}>
+        <path d="M4 19.5h16" />
+        <path d="M7 19.5v-6M12 19.5V8M17 19.5v-9" />
+      </svg>
+    );
+  }
+  if (name === "bill") {
+    return (
+      <svg {...common}>
+        <path d="M7 3.5h10a1 1 0 0 1 1 1V21l-2.2-1.4L13.5 21 11 19.6 8.2 21 6 19.6V4.5a1 1 0 0 1 1-1Z" />
+        <path d="M9 8h6M9 12h6M9 16h3" />
+      </svg>
+    );
+  }
+  if (name === "box") {
+    return (
+      <svg {...common}>
+        <path d="M3.5 8 12 4l8.5 4L12 12 3.5 8Z" />
+        <path d="M3.5 8v8L12 20l8.5-4V8" />
+        <path d="M12 12v8" />
+      </svg>
+    );
+  }
+  if (name === "gear") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M5.8 5.8l1.6 1.6M16.6 16.6l1.6 1.6M18.2 5.8l-1.6 1.6M7.4 16.6l-1.6 1.6" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M8.2 3.8h2.2l1 3.4-1.8 1.1a11 11 0 0 0 5.1 5.1l1.1-1.8 3.4 1v2.2A1.8 1.8 0 0 1 17.4 20 14.2 14.2 0 0 1 4 6.6a1.8 1.8 0 0 1 1.8-1.8h2.4Z" />
+    </svg>
+  );
+}
+
+export function DeskChrome({
+  clinicName,
+  userName,
+  role,
+  children,
+}: {
+  clinicName: string;
+  userName: string;
+  role: string;
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+
+  return (
+    <div className="desk-shell">
+      <header className="mobile-bar">
+        <Link href="/desk/calendar" className="brand">
+          <span className="brand-mark">Vd</span>
+          <span className="brand-copy">
+            <strong>VaidyaDesk</strong>
+            <em>{clinicName}</em>
+          </span>
+        </Link>
+      </header>
+      <aside className="desk-nav">
+        <Link href="/desk/calendar" className="brand desk-brand">
+          <span className="brand-mark">Vd</span>
+          <span className="brand-copy">
+            <strong>VaidyaDesk</strong>
+            <em>{clinicName}</em>
+          </span>
+        </Link>
+        <nav>
+          {NAV.map((item) => {
+            const on = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link key={item.href} href={item.href} className={on ? "on" : ""}>
+                <NavIcon name={item.icon} />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <form action={logoutAction} className="nav-foot">
+          <p>
+            {userName}
+            <small>{role.toLowerCase()}</small>
+          </p>
+          <button type="submit">Sign out</button>
+        </form>
+      </aside>
+      <div className="desk-main">{children}</div>
+      <nav className="mobile-tabs" aria-label="Sections">
+        {NAV.map((item) => {
+          const on = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link key={item.href} href={item.href} className={on ? "on" : ""}>
+              <NavIcon name={item.icon} />
+              {item.label}
+            </Link>
+          );
+        })}
+        <form action={logoutAction}>
+          <button type="submit">Sign out</button>
+        </form>
+      </nav>
+    </div>
+  );
+}

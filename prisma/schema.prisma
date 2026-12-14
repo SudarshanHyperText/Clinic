@@ -1,0 +1,266 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/db"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Clinic {
+  id              String   @id @default(cuid())
+  name            String
+  legalName       String?
+  phone           String?
+  email           String?
+  address         String?
+  city            String?
+  gstin           String?
+  sessionOneStart String   @default("09:00")
+  sessionOneEnd   String   @default("14:00")
+  twoSessions     Boolean  @default(true)
+  sessionTwoStart String   @default("17:00")
+  sessionTwoEnd   String   @default("21:00")
+  patientPrefix   String   @default("V")
+  invoicePrefix   String   @default("INV")
+  receiptPrefix   String   @default("RCP")
+  nextPatientSeq  Int      @default(1)
+  nextInvoiceSeq  Int      @default(1001)
+  nextReceiptSeq  Int      @default(1001)
+  smsBalance      Int      @default(3000)
+  plan            String   @default("clinic")
+  createdAt       DateTime @default(now())
+
+  users         User[]
+  doctors       Doctor[]
+  patients      Patient[]
+  groups        PatientGroup[]
+  appointments  Appointment[]
+  invoices      Invoice[]
+  messages      Message[]
+  inventory     InventoryItem[]
+  expenses      Expense[]
+  feedbacks     Feedback[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  clinicId     String
+  clinic       Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name         String
+  email        String   @unique
+  passwordHash String?
+  googleId       String?   @unique
+  authProvider   String    @default("password")
+  resetTokenHash String?
+  resetExpires   DateTime?
+  role           String
+  createdAt      DateTime  @default(now())
+}
+
+model Doctor {
+  id            String        @id @default(cuid())
+  clinicId      String
+  clinic        Clinic        @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name          String
+  specialty     String
+  color         String
+  phone         String?
+  email         String?
+  active        Boolean       @default(true)
+  appointments  Appointment[]
+  encounters    Encounter[]
+}
+
+model PatientGroup {
+  id       String    @id @default(cuid())
+  clinicId String
+  clinic   Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name     String
+  patients Patient[]
+}
+
+model Patient {
+  id              String         @id @default(cuid())
+  clinicId        String
+  clinic          Clinic         @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  displayId       String
+  name            String
+  phone           String
+  email           String?
+  gender          String?
+  dob             String?
+  aadhaarLast4    String?
+  address         String?
+  bloodGroup      String?
+  allergies       String?
+  medicalHistory  String?
+  anniversary     String?
+  referredBy      String?
+  familyRelation  String?
+  language        String?
+  secondaryPhone  String?
+  conditions      String?
+  otherHistory    String?
+  photoPath       String?
+  groupId         String?
+  group           PatientGroup?  @relation(fields: [groupId], references: [id])
+  shareToken      String         @unique
+  createdAt       DateTime       @default(now())
+  appointments    Appointment[]
+  encounters      Encounter[]
+  invoices        Invoice[]
+  feedbacks       Feedback[]
+  documents       PatientDocument[]
+}
+
+model PatientDocument {
+  id           String   @id @default(cuid())
+  patientId    String
+  patient      Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  label        String   @default("Scan")
+  originalName String
+  storedName   String
+  mime         String
+  size         Int
+  createdAt    DateTime @default(now())
+}
+
+model Appointment {
+  id           String    @id @default(cuid())
+  clinicId     String
+  clinic       Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  patientId    String
+  patient      Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId     String
+  doctor       Doctor    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  startsAt     DateTime
+  endsAt       DateTime
+  status       String
+  source       String    @default("desk")
+  notes        String?
+  checkedInAt  DateTime?
+  engagedAt    DateTime?
+  checkedOutAt DateTime?
+}
+
+model Encounter {
+  id              String          @id @default(cuid())
+  patientId       String
+  patient         Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId        String
+  doctor          Doctor          @relation(fields: [doctorId], references: [id])
+  appointmentId   String?
+  chiefComplaint  String?
+  observations    String?
+  investigations  String?
+  diagnoses       String?
+  notes           String?
+  followUpOn      String?
+  vitals          String?
+  createdAt       DateTime        @default(now())
+  prescriptions   Prescription[]
+  procedures      Procedure[]
+  plans           TreatmentPlan[]
+}
+
+model Prescription {
+  id          String    @id @default(cuid())
+  encounterId String
+  encounter   Encounter @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  items       String
+  advice      String?
+  createdAt   DateTime  @default(now())
+}
+
+model Procedure {
+  id          String    @id @default(cuid())
+  encounterId String
+  encounter   Encounter @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  name        String
+  feePaise    Int
+  status      String
+}
+
+model TreatmentPlan {
+  id          String    @id @default(cuid())
+  encounterId String
+  encounter   Encounter @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  title       String
+  steps       String
+  status      String
+}
+
+model Invoice {
+  id         String    @id @default(cuid())
+  clinicId   String
+  clinic     Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  patientId  String
+  patient    Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  displayId  String
+  status     String
+  totalPaise Int
+  paidPaise  Int       @default(0)
+  lines      String
+  createdAt  DateTime  @default(now())
+  payments   Payment[]
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  receiptId   String
+  method      String
+  amountPaise Int
+  gatewayRef  String?
+  createdAt   DateTime @default(now())
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  clinicId  String
+  clinic    Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  channel   String
+  kind      String
+  toPhone   String?
+  toEmail   String?
+  body      String
+  status    String
+  createdAt DateTime @default(now())
+}
+
+model Feedback {
+  id        String   @id @default(cuid())
+  clinicId  String
+  clinic    Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  patientId String?
+  patient   Patient? @relation(fields: [patientId], references: [id])
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+}
+
+model InventoryItem {
+  id        String @id @default(cuid())
+  clinicId  String
+  clinic    Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name      String
+  sku       String?
+  kind      String @default("supply")
+  qty       Int
+  unit      String @default("pcs")
+  reorderAt Int    @default(5)
+  costPaise Int    @default(0)
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  clinicId    String
+  clinic      Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  category    String
+  amountPaise Int
+  note        String?
+  spentOn     DateTime @default(now())
+}

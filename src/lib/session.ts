@@ -1,0 +1,70 @@
+import { SignJWT, jwtVerify } from "jose";
+import { cookies } from "next/headers";
+import type { NextResponse } from "next/server";
+
+const COOKIE = "vd_session";
+
+export type Session = {
+  userId: string;
+  clinicId: string;
+  name: string;
+  role: string;
+  email: string;
+};
+
+function secret() {
+  return new TextEncoder().encode(
+    process.env.AUTH_SECRET || "vaidyadesk-dev-change-on-hostinger",
+  );
+}
+
+export async function signSession(payload: Session) {
+  return new SignJWT(payload)
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("14d")
+    .sign(secret());
+}
+
+export async function readSession(): Promise<Session | null> {
+  const jar = await cookies();
+  const token = jar.get(COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, secret());
+    return payload as unknown as Session;
+  } catch {
+    return null;
+  }
+}
+
+const SESSION_COOKIE = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: 60 * 60 * 24 * 14,
+};
+
+export async function setSessionCookie(payload: Session) {
+  const token = await signSession(payload);
+  const jar = await cookies();
+  jar.set(COOKIE, token, SESSION_COOKIE);
+}
+
+export async function attachSessionCookie(res: NextResponse, payload: Session) {
+  const token = await signSession(payload);
+  res.cookies.set(COOKIE, token, SESSION_COOKIE);
+}
+
+export async function clearSessionCookie() {
+  const jar = await cookies();
+  jar.delete(COOKIE);
+}
+
+export async function requireSession() {
+  const session = await readSession();
+  if (!session) {
+    throw new Error("UNAUTHENTICATED");
+  }
+  return session;
+}

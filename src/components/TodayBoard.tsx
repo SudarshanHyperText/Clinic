@@ -1,0 +1,116 @@
+"use client";
+
+import { useState } from "react";
+import { walkInAction } from "@/lib/actions";
+
+type Row = {
+  id: string;
+  time: string;
+  name: string;
+  doctor: string;
+  reason: string | null;
+  source: string;
+  status: string;
+  isNew: boolean;
+};
+
+type Doctor = { id: string; name: string };
+
+export function TodayBoard({
+  rows,
+  doctors,
+  defaultTime,
+}: {
+  rows: Row[];
+  doctors: Doctor[];
+  defaultTime: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"all" | "online" | "offline">("all");
+
+  const waiting = rows.filter((r) => r.status === "waiting").length;
+  const engaged = rows.filter((r) => r.status === "engaged").length;
+  const visible = rows.filter((r) => {
+    if (tab === "online") return r.source === "online";
+    if (tab === "offline") return r.source !== "online";
+    return true;
+  });
+
+  return (
+    <aside className="day-board">
+      <button className="walkin-toggle" type="button" onClick={() => setOpen((v) => !v)}>
+        Add Walk-in Appointment
+      </button>
+      {open ? (
+        <form className="walkin-form" action={walkInAction}>
+          <label>Patient name</label>
+          <input name="name" required />
+          <label>Time</label>
+          <input name="time" type="time" required defaultValue={defaultTime} />
+          <label>Phone number</label>
+          <input name="phone" placeholder="Optional" />
+          <label>Doctor</label>
+          <select name="doctorId" required>
+            {doctors.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <label>Reason to meet</label>
+          <input name="reason" placeholder="Optional" />
+          <button className="btn btn-solid" type="submit">
+            Add walk-in
+          </button>
+        </form>
+      ) : null}
+      <div className="day-tabs">
+        {(
+          [
+            ["all", "All"],
+            ["online", "Online"],
+            ["offline", "Offline"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            className={tab === value ? "on" : ""}
+            onClick={() => setTab(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="day-counts">
+        <div>
+          <span>Today</span>
+          <strong className="n-today">{rows.length}</strong>
+        </div>
+        <div>
+          <span>Waiting</span>
+          <strong className="n-wait">{waiting}</strong>
+        </div>
+        <div>
+          <span>Engaged</span>
+          <strong className="n-busy">{engaged}</strong>
+        </div>
+      </div>
+      <div className="day-list">
+        {visible.map((a) => (
+          <div className="day-row" key={a.id}>
+            <div className="day-time">{a.time}</div>
+            <div>
+              <div className="day-name">
+                {a.name}
+                {a.isNew ? <span className="new-mark">N</span> : null}
+              </div>
+              <div className="day-reason">{a.reason || "Visit reason not specified"}</div>
+              <div className="day-doc">{a.doctor}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </aside>
+  );
+}

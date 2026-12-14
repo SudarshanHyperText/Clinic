@@ -1,0 +1,327 @@
+import { format, parseISO, startOfDay, endOfDay } from "date-fns";
+import Link from "next/link";
+import { PrintButton } from "@/components/PrintButton";
+import { inr2 } from "@/lib/money";
+import { prisma } from "@/lib/prisma";
+import { readSession } from "@/lib/session";
+
+const KINDS = [
+  { id: "invoices", label: "All invoices" },
+  { id: "daily", label: "Daily invoiced income" },
+  { id: "monthly", label: "Monthly invoiced income" },
+  { id: "taxed", label: "Taxed invoiced income" },
+  { id: "doctor", label: "Invoiced income for each clinician" },
+  { id: "procedure", label: "Invoiced income for each procedure" },
+  { id: "group", label: "Invoiced income for each patient group" },
+  { id: "product", label: "Invoiced income for each line item" },
+] as const;
+
+type Line = { label: string; amountPaise: number };
+
+function parseLines(raw: string): Line[] {
+  try {
+    const v = JSON.parse(raw) as Line[];
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+export default async function ReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string; kind?: string; cat?: string }>;
+}) {
+  const session = await readSession();
+  if (!session) return null;
+  const sp = await searchParams;
+  const kind = KINDS.some((k) => k.id === sp.kind) ? sp.kind! : "invoices";
+  const fromStr = sp.from || format(new Date(Date.now() - 1000 * 60 * 60 * 24 * 30), "yyyy-MM-dd");
+  const toStr = sp.to || format(new Date(), "yyyy-MM-dd");
+  const from = startOfDay(parseISO(fromStr));
+  const to = endOfDay(parseISO(toStr));
+
+  const invoices = await prisma.invoice.findMany({
+    where: {
+      clinicId: session.clinicId,
+      createdAt: { gte: from, lte: to },
+    },
+    include: { patient: { include: { group: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const cost = invoices.reduce((s, i) => s + i.totalPaise, 0);
+  const discount = 0;
+  const tax = 0;
+  const paid = invoices.reduce((s, i) => s + i.paidPaise, 0);
+  const q = (extra: Record<string, string>) => {
+    const p = new URLSearchParams({ from: fromStr, to: toStr, cat: "income", kind, ...extra });
+    return `/desk/reports?${p.toString()}`;
+  };
+
+  const daily = new Map<string, { cost: number; paid: number }>();
+  for (const inv of invoices) {
+    const key = format(inv.createdAt, "yyyy-MM-dd");
+    const cur = daily.get(key) || { cost: 0, paid: 0 };
+    cur.cost += inv.totalPaise;
+    cur.paid += inv.paidPaise;
+    daily.set(key, cur);
+  }
+  const dailyRows = [...daily.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const dailyMax = Math.max(1, ...dailyRows.map(([, v]) => v.cost));
+
+  const monthly = new Map<string, { cost: number; paid: number }>();
+  for (const inv of invoices) {
+    const key = format(inv.createdAt, "yyyy-MM");
+    const cur = monthly.get(key) || { cost: 0, paid: 0 };
+    cur.cost += inv.totalPaise;
+    cur.paid += inv.paidPaise;
+    monthly.set(key, cur);
+  }
+
+  const byProcedure = new Map<string, number>();
+  for (const inv of invoices) {
+    for (const line of parseLines(inv.lines)) {
+      byProcedure.set(line.label, (byProcedure.get(line.label) || 0) + line.amountPaise);
+    }
+  }
+
+  const byGroup = new Map<string, number>();
+  for (const inv of invoices) {
+    const g = inv.patient.group?.name || "Ungrouped";
+    byGroup.set(g, (byGroup.get(g) || 0) + inv.totalPaise);
+  }
+
+  return (
+    <>
+      <div className="page-head no-print">
+        <div>
+          <h1>Reports</h1>
+          <p className="sub">Income from the ledger — original desk reports, not a marketplace export.</p>
+        </div>
+        <PrintButton />
+      </div>
+
+      <form className="report-filters no-print panel" method="get">
+        <input type="hidden" name="kind" value={kind} />
+        <div>
+          <label>Category</label>
+          <select name="cat" defaultValue="income">
+            <option value="income">Income</option>
+          </select>
+        </div>
+        <div>
+          <label>From</label>
+          <input type="date" name="from" defaultValue={fromStr} />
+        </div>
+        <div>
+          <label>To</label>
+          <input type="date" name="to" defaultValue={toStr} />
+        </div>
+        <button className="btn btn-solid" type="submit">
+          Apply
+        </button>
+      </form>
+
+      <div className="report-layout">
+        <div>
+          <p className="muted">
+            {KINDS.find((k) => k.id === kind)?.label} · {format(from, "d MMM yyyy")} –{" "}
+            {format(to, "d MMM yyyy")}
+          </p>
+
+          <div className="summary-pills">
+            <div>
+              <span>Cost (INR)</span>
+              <strong>{inr2(cost)}</strong>
+            </div>
+            <div>
+              <span>Discount (INR)</span>
+              <strong>{inr2(discount)}</strong>
+            </div>
+            <div>
+              <span>Income after discount</span>
+              <strong>{inr2(cost - discount)}</strong>
+            </div>
+            <div>
+              <span>Tax (INR)</span>
+              <strong>{inr2(tax)}</strong>
+            </div>
+            <div>
+              <span>Invoice amount</span>
+              <strong>{inr2(cost)}</strong>
+            </div>
+            <div>
+              <span>Amount paid</span>
+              <strong>{inr2(paid)}</strong>
+            </div>
+          </div>
+
+          {kind === "daily" ? (
+            <section className="panel">
+              <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Daily invoiced income</h2>
+              {dailyRows.length === 0 ? <p className="muted">No invoices in this range.</p> : null}
+              {dailyRows.map(([day, v]) => (
+                <div key={day} className="bar-row">
+                  <span>{format(parseISO(day), "d MMM")}</span>
+                  <div className="bar-track">
+                    <div className="bar-fill" style={{ width: `${(v.cost / dailyMax) * 100}%` }} />
+                  </div>
+                  <span>{inr2(v.cost)}</span>
+                </div>
+              ))}
+              <table className="table" style={{ marginTop: 16 }}>
+                <thead>
+                  <tr>
+                    <th>Day</th>
+                    <th>Cost</th>
+                    <th>Discount</th>
+                    <th>Invoice amount</th>
+                    <th>Paid</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dailyRows.map(([day, v]) => (
+                    <tr key={day}>
+                      <td>{format(parseISO(day), "d MMM yyyy")}</td>
+                      <td>{inr2(v.cost)}</td>
+                      <td>{inr2(0)}</td>
+                      <td>{inr2(v.cost)}</td>
+                      <td>{inr2(v.paid)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ) : null}
+
+          {kind === "monthly" ? (
+            <section className="panel">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th>Invoice amount</th>
+                    <th>Paid</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...monthly.entries()].map(([m, v]) => (
+                    <tr key={m}>
+                      <td>{m}</td>
+                      <td>{inr2(v.cost)}</td>
+                      <td>{inr2(v.paid)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ) : null}
+
+          {kind === "procedure" || kind === "product" ? (
+            <section className="panel">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Line</th>
+                    <th>Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...byProcedure.entries()].map(([label, amt]) => (
+                    <tr key={label}>
+                      <td>{label}</td>
+                      <td>{inr2(amt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ) : null}
+
+          {kind === "group" ? (
+            <section className="panel">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Group</th>
+                    <th>Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...byGroup.entries()].map(([g, amt]) => (
+                    <tr key={g}>
+                      <td>{g}</td>
+                      <td>{inr2(amt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ) : null}
+
+          {kind === "doctor" ? (
+            <section className="panel">
+              <p className="hint">
+                Bills are not tagged to a clinician yet. Income for the range: {inr2(cost)}.
+              </p>
+            </section>
+          ) : null}
+
+          {(kind === "invoices" || kind === "taxed") && (
+            <section className="panel" style={{ overflowX: "auto" }}>
+              <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Details</h2>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th>Invoice</th>
+                    <th>Patient</th>
+                    <th>Treatments</th>
+                    <th>Cost</th>
+                    <th>Discount</th>
+                    <th>Tax</th>
+                    <th>Invoice amt</th>
+                    <th>Paid</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoices.map((inv, i) => {
+                    const lines = parseLines(inv.lines);
+                    return (
+                      <tr key={inv.id}>
+                        <td>{i + 1}</td>
+                        <td>{format(inv.createdAt, "d MMM yyyy")}</td>
+                        <td>{inv.displayId}</td>
+                        <td>
+                          <Link href={`/desk/patients/${inv.patientId}`}>{inv.patient.name}</Link>
+                        </td>
+                        <td>{lines.map((l) => l.label).join(", ") || "—"}</td>
+                        <td>{inr2(inv.totalPaise)}</td>
+                        <td>{inr2(0)}</td>
+                        <td>{inr2(0)}</td>
+                        <td>{inr2(inv.totalPaise)}</td>
+                        <td>{inr2(inv.paidPaise)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {invoices.length === 0 ? <p className="muted">No invoices in this range.</p> : null}
+            </section>
+          )}
+        </div>
+
+        <aside className="panel related no-print">
+          <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Related reports</h2>
+          {KINDS.map((k) => (
+            <Link key={k.id} href={q({ kind: k.id })} className={kind === k.id ? "active" : ""}>
+              {k.label}
+            </Link>
+          ))}
+        </aside>
+      </div>
+    </>
+  );
+}

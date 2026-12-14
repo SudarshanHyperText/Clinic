@@ -1,0 +1,15 @@
+{
+  "name": "VaidyaDesk",
+  "short_name": "VaidyaDesk",
+  "start_url": "/desk/calendar",
+  "display": "standalone",
+  "background_color": "#f3eee4",
+  "theme_color": "#123d2c",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
