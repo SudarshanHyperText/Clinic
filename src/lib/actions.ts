@@ -36,7 +36,7 @@ async function doctorBusy(
   return Boolean(clash);
 }
 
-export async function loginAction(_prev: { error?: string } | null, formData: FormData) {
+export async function loginAction(_prev: { error?: string } | null | undefined, formData: FormData) {
   const email = String(formData.get("email") || "")
     .trim()
     .toLowerCase();
@@ -80,7 +80,10 @@ async function openDesk(user: {
   redirect("/desk/calendar");
 }
 
-export async function signupAction(_prev: { error?: string } | null, formData: FormData) {
+export async function signupAction(
+  _prev: { error?: string } | null | undefined,
+  formData: FormData,
+) {
   const name = String(formData.get("name") || "").trim();
   const clinicName = String(formData.get("clinicName") || "").trim();
   const email = String(formData.get("email") || "")
@@ -128,7 +131,10 @@ export async function signupAction(_prev: { error?: string } | null, formData: F
   await openDesk(clinic.users[0]);
 }
 
-export async function forgotPasswordAction(_prev: { error?: string; resetUrl?: string } | null, formData: FormData) {
+export async function forgotPasswordAction(
+  _prev: { error?: string; resetUrl?: string } | null | undefined,
+  formData: FormData,
+) {
   const email = String(formData.get("email") || "")
     .trim()
     .toLowerCase();
@@ -149,7 +155,10 @@ export async function forgotPasswordAction(_prev: { error?: string; resetUrl?: s
   };
 }
 
-export async function resetPasswordAction(_prev: { error?: string } | null, formData: FormData) {
+export async function resetPasswordAction(
+  _prev: { error?: string } | null | undefined,
+  formData: FormData,
+) {
   const token = String(formData.get("token") || "");
   const password = String(formData.get("password") || "");
   const confirm = String(formData.get("confirm") || "");
