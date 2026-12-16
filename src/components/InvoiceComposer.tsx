@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { createInvoiceAction } from "@/lib/actions";
+import { addServiceFeeAction, createInvoiceAction } from "@/lib/actions";
 
 export type RxOffer = {
   patientId: string;
@@ -31,10 +31,12 @@ export function InvoiceComposer({
   patients,
   inventory,
   rxOffers,
+  services,
 }: {
   patients: { id: string; name: string }[];
   inventory: StockItem[];
   rxOffers: RxOffer[];
+  services: { id: string; name: string; ratePaise: number }[];
 }) {
   const [patientId, setPatientId] = useState(patients[0]?.id || "");
   const [tab, setTab] = useState<"rx" | "stock" | "extra">("rx");
@@ -170,7 +172,8 @@ export function InvoiceComposer({
       ) : null}
 
       {tab === "extra" ? (
-        <ServiceAdder
+        <ServicePicker
+          services={services}
           onAdd={(label, rate) => addLine({ label, qty: 1, rate, inventoryId: "" })}
         />
       ) : null}
@@ -230,25 +233,71 @@ export function InvoiceComposer({
   );
 }
 
-function ServiceAdder({ onAdd }: { onAdd: (label: string, rate: number) => void }) {
-  const [label, setLabel] = useState("Consultation");
-  const [rate, setRate] = useState("800");
+function ServicePicker({
+  services,
+  onAdd,
+}: {
+  services: { id: string; name: string; ratePaise: number }[];
+  onAdd: (label: string, rate: number) => void;
+}) {
+  const [serviceId, setServiceId] = useState(services[0]?.id || "");
+  const [name, setName] = useState("");
+  const [rate, setRate] = useState("");
+  const [saving, setSaving] = useState(false);
+  const selected = services.find((service) => service.id === serviceId) || services[0];
+
+  async function saveService() {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setSaving(true);
+    const data = new FormData();
+    data.set("name", trimmed);
+    data.set("rate", rate || "0");
+    await addServiceFeeAction(data);
+    setName("");
+    setRate("");
+    setSaving(false);
+  }
+
   return (
-    <div className="form-grid two">
-      <div>
-        <label>Description</label>
-        <input value={label} onChange={(e) => setLabel(e.target.value)} />
+    <div>
+      <label>Saved service</label>
+      {services.length === 0 ? (
+        <p className="muted">No services yet. Save one below, then pick it from this list.</p>
+      ) : (
+        <div className="service-pick">
+          <select value={selected?.id || ""} onChange={(e) => setServiceId(e.target.value)}>
+            {services.map((service) => (
+              <option key={service.id} value={service.id}>
+                {service.name} · ₹{Math.round(service.ratePaise / 100)}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={!selected}
+            onClick={() =>
+              selected && onAdd(selected.name, Math.round(selected.ratePaise / 100))
+            }
+          >
+            Add
+          </button>
+        </div>
+      )}
+      <p className="hint">Save a charge once. Next bills can pick it from the list.</p>
+      <div className="form-grid two">
+        <div>
+          <label>New service</label>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Bed, nursing, visit" />
+        </div>
+        <div>
+          <label>₹</label>
+          <input value={rate} onChange={(e) => setRate(e.target.value)} type="number" min={0} />
+        </div>
       </div>
-      <div>
-        <label>₹</label>
-        <input value={rate} onChange={(e) => setRate(e.target.value)} type="number" />
-      </div>
-      <button
-        type="button"
-        className="btn btn-ghost"
-        onClick={() => onAdd(label.trim() || "Service", Number(rate) || 0)}
-      >
-        Add service
+      <button type="button" className="btn btn-ghost" disabled={saving || !name.trim()} onClick={saveService}>
+        {saving ? "Saving…" : "Save service"}
       </button>
     </div>
   );

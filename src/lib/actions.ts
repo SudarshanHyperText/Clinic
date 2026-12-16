@@ -371,28 +371,70 @@ export async function addEncounterAction(formData: FormData) {
   redirect(`/desk/patients/${patientId}`);
 }
 
-export async function createInvoiceAction(formData: FormData) {
-  const session = await requireSession();
-  const patientId = String(formData.get("patientId"));
-  const labels = formData.getAll("label").map(String);
-  const lines = labels
+type BillLine = {
+  label: string;
+  qty: number;
+  inventoryId: string | null;
+  unitPaise: number;
+  amountPaise: number;
+};
+
+function readBillLines(formData: FormData): BillLine[] {
+  return formData
+    .getAll("label")
+    .map(String)
     .map((label, i) => {
       const qty = Math.max(1, Number(formData.getAll("qty")[i] || 1));
       const rate = Number(formData.getAll("rate")[i] || 0);
       const inventoryId = String(formData.getAll("inventoryId")[i] || "");
+      const unitPaise = rupeesToPaise(rate);
       return {
         label,
         qty,
         inventoryId: inventoryId || null,
-        unitPaise: rupeesToPaise(rate),
-        amountPaise: rupeesToPaise(rate) * qty,
+        unitPaise,
+        amountPaise: unitPaise * qty,
       };
     })
-    .filter((l) => l.label.trim());
+    .filter((line) => line.label.trim());
+}
+
+async function moveStock(clinicId: string, lines: BillLine[], direction: 1 | -1) {
+  for (const line of lines) {
+    if (!line.inventoryId) continue;
+    const item = await prisma.inventoryItem.findFirst({
+      where: { id: line.inventoryId, clinicId },
+    });
+    if (!item) continue;
+    await prisma.inventoryItem.update({
+      where: { id: item.id },
+      data: {
+        qty: Math.max(0, item.qty + direction * line.qty),
+        ...(direction < 0 && line.unitPaise > 0 ? { costPaise: line.unitPaise } : {}),
+      },
+    });
+  }
+}
+
+export async function addServiceFeeAction(formData: FormData) {
+  const session = await requireSession();
+  const name = String(formData.get("name") || "").trim();
+  const ratePaise = rupeesToPaise(String(formData.get("rate") || 0));
+  if (!name) return;
+  await prisma.serviceFee.create({
+    data: { clinicId: session.clinicId, name, ratePaise },
+  });
+  refresh();
+}
+
+export async function createInvoiceAction(formData: FormData) {
+  const session = await requireSession();
+  const patientId = String(formData.get("patientId"));
+  const lines = readBillLines(formData);
   if (!lines.length) return;
   const totalPaise = lines.reduce((s, l) => s + l.amountPaise, 0);
   const displayId = await nextInvoiceId(session.clinicId);
-  await prisma.invoice.create({
+  const invoice = await prisma.invoice.create({
     data: {
       clinicId: session.clinicId,
       patientId,
@@ -403,20 +445,44 @@ export async function createInvoiceAction(formData: FormData) {
       lines: JSON.stringify(lines),
     },
   });
-  for (const line of lines) {
-    if (!line.inventoryId) continue;
-    const item = await prisma.inventoryItem.findFirst({
-      where: { id: line.inventoryId, clinicId: session.clinicId },
-    });
-    if (!item) continue;
-    await prisma.inventoryItem.update({
-      where: { id: item.id },
-      data: {
-        qty: Math.max(0, item.qty - line.qty),
-        ...(line.unitPaise > 0 ? { costPaise: line.unitPaise } : {}),
-      },
-    });
-  }
+  await moveStock(session.clinicId, lines, -1);
+  refresh();
+  redirect(`/desk/billing/${invoice.id}`);
+}
+
+export async function updateInvoiceAction(formData: FormData) {
+  const session = await requireSession();
+  const id = String(formData.get("id"));
+  const invoice = await prisma.invoice.findFirst({
+    where: { id, clinicId: session.clinicId },
+  });
+  if (!invoice || invoice.paidPaise > 0) return;
+  const lines = readBillLines(formData);
+  if (!lines.length) return;
+  const previous = JSON.parse(invoice.lines) as BillLine[];
+  await moveStock(session.clinicId, previous, 1);
+  await moveStock(session.clinicId, lines, -1);
+  await prisma.invoice.update({
+    where: { id: invoice.id },
+    data: {
+      lines: JSON.stringify(lines),
+      totalPaise: lines.reduce((s, l) => s + l.amountPaise, 0),
+    },
+  });
+  refresh();
+  redirect(`/desk/billing/${invoice.id}`);
+}
+
+export async function deleteInvoiceAction(formData: FormData) {
+  const session = await requireSession();
+  const id = String(formData.get("id"));
+  const invoice = await prisma.invoice.findFirst({
+    where: { id, clinicId: session.clinicId },
+  });
+  if (!invoice || invoice.paidPaise > 0) return;
+  const previous = JSON.parse(invoice.lines) as BillLine[];
+  await moveStock(session.clinicId, previous, 1);
+  await prisma.invoice.delete({ where: { id: invoice.id } });
   refresh();
   redirect("/desk/billing");
 }
@@ -553,6 +619,40 @@ export async function setInventoryPriceAction(formData: FormData) {
     where: { id: item.id },
     data: { costPaise: rupeesToPaise(String(formData.get("price") || 0)) },
   });
+  refresh();
+}
+
+export async function updateInventoryAction(formData: FormData) {
+  const session = await requireSession();
+  const id = String(formData.get("id") || "");
+  const item = await prisma.inventoryItem.findFirst({
+    where: { id, clinicId: session.clinicId },
+  });
+  if (!item) return;
+  const name = String(formData.get("name") || "").trim();
+  if (!name) return;
+  await prisma.inventoryItem.update({
+    where: { id: item.id },
+    data: {
+      name,
+      sku: String(formData.get("sku") || "").trim() || null,
+      qty: Math.max(0, Number(formData.get("qty") || 0)),
+      unit: String(formData.get("unit") || item.unit),
+      reorderAt: Math.max(0, Number(formData.get("reorderAt") || 0)),
+      costPaise: rupeesToPaise(String(formData.get("price") || 0)),
+    },
+  });
+  refresh();
+}
+
+export async function deleteInventoryAction(formData: FormData) {
+  const session = await requireSession();
+  const id = String(formData.get("id") || "");
+  const item = await prisma.inventoryItem.findFirst({
+    where: { id, clinicId: session.clinicId },
+  });
+  if (!item) return;
+  await prisma.inventoryItem.delete({ where: { id: item.id } });
   refresh();
 }
 
@@ -771,11 +871,10 @@ export async function saveClinicalNoteAction(formData: FormData) {
   redirect(`/desk/patients/${patientId}/notes`);
 }
 
-export async function savePrescriptionAction(formData: FormData) {
-  await requireSession();
-  const patientId = String(formData.get("patientId"));
-  const names = formData.getAll("drug").map(String);
-  const items = names
+function prescriptionItems(formData: FormData) {
+  return formData
+    .getAll("drug")
+    .map(String)
     .map((drug, i) => ({
       drug,
       strength: String(formData.getAll("strength")[i] || ""),
@@ -789,6 +888,37 @@ export async function savePrescriptionAction(formData: FormData) {
       instruction: String(formData.getAll("instruction")[i] || ""),
     }))
     .filter((row) => row.drug.trim());
+}
+
+export async function savePrescriptionAction(formData: FormData) {
+  const session = await requireSession();
+  const patientId = String(formData.get("patientId"));
+  const patient = await prisma.patient.findFirst({
+    where: { id: patientId, clinicId: session.clinicId },
+  });
+  if (!patient) return;
+  const items = prescriptionItems(formData);
+  const advice = String(formData.get("advice") || "") || null;
+  const doctorId = String(formData.get("doctorId") || "");
+  const prescriptionId = String(formData.get("prescriptionId") || "");
+  if (prescriptionId) {
+    const existing = await prisma.prescription.findFirst({
+      where: { id: prescriptionId, encounter: { patientId } },
+    });
+    if (!existing) return;
+    await prisma.prescription.update({
+      where: { id: existing.id },
+      data: { items: JSON.stringify(items), advice },
+    });
+    if (doctorId) {
+      await prisma.encounter.update({
+        where: { id: existing.encounterId },
+        data: { doctorId },
+      });
+    }
+    refresh();
+    redirect(`/desk/patients/${patientId}/rx/${existing.id}`);
+  }
   const encounter = await prisma.encounter.create({
     data: {
       patientId,
@@ -797,7 +927,7 @@ export async function savePrescriptionAction(formData: FormData) {
       prescriptions: {
         create: {
           items: JSON.stringify(items),
-          advice: String(formData.get("advice") || "") || null,
+          advice,
         },
       },
     },
@@ -806,6 +936,34 @@ export async function savePrescriptionAction(formData: FormData) {
   refresh();
   const rx = encounter.prescriptions[0];
   redirect(`/desk/patients/${patientId}/rx/${rx.id}`);
+}
+
+export async function deletePrescriptionAction(formData: FormData) {
+  const session = await requireSession();
+  const id = String(formData.get("id"));
+  const patientId = String(formData.get("patientId"));
+  const rx = await prisma.prescription.findFirst({
+    where: { id, encounter: { patientId, patient: { clinicId: session.clinicId } } },
+    include: {
+      encounter: { include: { prescriptions: true, procedures: true, plans: true } },
+    },
+  });
+  if (!rx) return;
+  const encounter = rx.encounter;
+  await prisma.prescription.delete({ where: { id: rx.id } });
+  if (
+    encounter.prescriptions.length === 1 &&
+    encounter.procedures.length === 0 &&
+    encounter.plans.length === 0 &&
+    encounter.chiefComplaint === "Prescription" &&
+    !encounter.vitals &&
+    !encounter.notes &&
+    !encounter.observations
+  ) {
+    await prisma.encounter.delete({ where: { id: encounter.id } });
+  }
+  refresh();
+  redirect(`/desk/patients/${patientId}/rx`);
 }
 
 export async function uploadDocumentAction(formData: FormData) {

@@ -1,6 +1,6 @@
 {
-  "name": "VaidyaDesk",
-  "short_name": "VaidyaDesk",
+  "name": "VaidyaCare",
+  "short_name": "VaidyaCare",
   "start_url": "/desk/calendar",
   "display": "standalone",
   "background_color": "#f3eee4",

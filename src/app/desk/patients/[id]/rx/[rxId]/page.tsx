@@ -98,7 +98,7 @@ export default async function RxPrintPage({
           <strong>Advice:</strong> {rx.advice}
         </p>
       ) : null}
-      <p className="hint">Not a marketplace Rx pad. VaidyaDesk slip for this practice only.</p>
+      <p className="hint">Not a marketplace Rx pad. VaidyaCare slip for this practice only.</p>
     </div>
   );
 }

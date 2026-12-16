@@ -4,7 +4,7 @@ export default function ContactPage() {
       <div className="page-head">
         <div>
           <h1>About</h1>
-          <p className="sub">VaidyaDesk is clinic software for an Indian OPD desk.</p>
+          <p className="sub">VaidyaCare is clinic software for an Indian OPD desk.</p>
         </div>
       </div>
       <div className="about">

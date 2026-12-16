@@ -33,18 +33,27 @@ export function RxComposer({
   patientId,
   doctors,
   medicines,
+  prescriptionId,
+  doctorId,
+  advice,
+  initialRows,
 }: {
   patientId: string;
   doctors: { id: string; name: string }[];
   medicines: { name: string; unit: string }[];
+  prescriptionId?: string;
+  doctorId?: string;
+  advice?: string;
+  initialRows?: Row[];
 }) {
-  const [rows, setRows] = useState<Row[]>([empty()]);
+  const [rows, setRows] = useState<Row[]>(initialRows?.length ? initialRows : [empty()]);
 
   return (
     <form action={savePrescriptionAction} className="panel">
       <input type="hidden" name="patientId" value={patientId} />
+      {prescriptionId ? <input type="hidden" name="prescriptionId" value={prescriptionId} /> : null}
       <label>Clinician</label>
-      <select name="doctorId" required>
+      <select name="doctorId" required defaultValue={doctorId}>
         {doctors.map((d) => (
           <option key={d.id} value={d.id}>
             {d.name}
@@ -120,7 +129,7 @@ export function RxComposer({
           </div>
           <div>
             <label>Duration unit</label>
-            <select name="durationUnit" defaultValue={row.durationUnit}>
+            <select name="durationUnit" defaultValue={row.durationUnit || "day"}>
               <option value="day">day</option>
               <option value="week">week</option>
             </select>
@@ -139,7 +148,7 @@ export function RxComposer({
           </div>
           <div>
             <label>Food</label>
-            <select name="food">
+            <select name="food" defaultValue={row.food}>
               <option value="">—</option>
               <option>Before food</option>
               <option>After food</option>
@@ -147,7 +156,7 @@ export function RxComposer({
           </div>
           <div style={{ gridColumn: "1 / -1" }}>
             <label>Instruction</label>
-            <input name="instruction" />
+            <input name="instruction" defaultValue={row.instruction} />
           </div>
         </div>
       ))}
@@ -159,9 +168,9 @@ export function RxComposer({
         Add line
       </button>
       <label>Advice</label>
-      <textarea name="advice" placeholder="Plenty of fluids. Review if fever persists." />
+      <textarea name="advice" defaultValue={advice} placeholder="Plenty of fluids. Review if fever persists." />
       <button className="btn btn-solid" style={{ marginTop: 12 }} type="submit">
-        Save prescription
+        {prescriptionId ? "Save changes" : "Save prescription"}
       </button>
     </form>
   );

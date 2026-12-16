@@ -32,8 +32,8 @@ export default function Home() {
     <div className="marketing">
       <header className="marketing-nav">
         <div className="logo">
-          <span className="mark">Vd</span>
-          VaidyaDesk
+          <img src="/icon.svg" alt="" width={36} height={36} className="mark" />
+          VaidyaCare
         </div>
         <Link className="btn btn-solid" href="/login">
           Open the desk
@@ -44,7 +44,7 @@ export default function Home() {
           <p className="chip">For a small OPD</p>
           <h1>The front desk, from the first walk-in to the bill.</h1>
           <p className="lede">
-            VaidyaDesk keeps the day in one place: who is waiting, the patient
+            VaidyaCare keeps the day in one place: who is waiting, the patient
             file, the prescription, and what they pay. Made for a clinic with
             one or two doctors.
           </p>
@@ -83,7 +83,7 @@ export default function Home() {
           </article>
         ))}
       </section>
-      <footer className="foot">VaidyaDesk — clinic desk software for a small OPD.</footer>
+      <footer className="foot">VaidyaCare — clinic desk software for a small OPD.</footer>
     </div>
   );
 }

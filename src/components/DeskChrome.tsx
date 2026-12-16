@@ -92,12 +92,10 @@ function NavIcon({ name }: { name: (typeof NAV)[number]["icon"] }) {
 }
 
 export function DeskChrome({
-  clinicName,
   userName,
   role,
   children,
 }: {
-  clinicName: string;
   userName: string;
   role: string;
   children: ReactNode;
@@ -108,20 +106,14 @@ export function DeskChrome({
     <div className="desk-shell">
       <header className="mobile-bar">
         <Link href="/desk/calendar" className="brand">
-          <span className="brand-mark">Vd</span>
-          <span className="brand-copy">
-            <strong>VaidyaDesk</strong>
-            <em>{clinicName}</em>
-          </span>
+          <img src="/icon.svg" alt="" width={34} height={34} className="brand-mark" />
+          <strong>VaidyaCare</strong>
         </Link>
       </header>
       <aside className="desk-nav">
         <Link href="/desk/calendar" className="brand desk-brand">
-          <span className="brand-mark">Vd</span>
-          <span className="brand-copy">
-            <strong>VaidyaDesk</strong>
-            <em>{clinicName}</em>
-          </span>
+          <img src="/icon.svg" alt="" width={34} height={34} className="brand-mark" />
+          <strong>VaidyaCare</strong>
         </Link>
         <nav>
           {NAV.map((item) => {
@@ -144,18 +136,20 @@ export function DeskChrome({
       </aside>
       <div className="desk-main">{children}</div>
       <nav className="mobile-tabs" aria-label="Sections">
-        {NAV.map((item) => {
-          const on = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return (
-            <Link key={item.href} href={item.href} className={on ? "on" : ""}>
-              <NavIcon name={item.icon} />
-              {item.label}
-            </Link>
-          );
-        })}
-        <form action={logoutAction}>
-          <button type="submit">Sign out</button>
-        </form>
+        <div className="mobile-tabs-scroll">
+          {NAV.map((item) => {
+            const on = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link key={item.href} href={item.href} className={on ? "on" : ""}>
+                <NavIcon name={item.icon} />
+                {item.label}
+              </Link>
+            );
+          })}
+          <form action={logoutAction}>
+            <button type="submit">Sign out</button>
+          </form>
+        </div>
       </nav>
     </div>
   );

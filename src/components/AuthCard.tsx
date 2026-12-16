@@ -14,8 +14,8 @@ export function AuthCard({
     <div className="login-wrap">
       <div className="panel login-card">
         <Link href="/" className="logo" style={{ marginBottom: 16 }}>
-          <span className="mark">Vd</span>
-          VaidyaDesk
+          <img src="/icon.svg" alt="" width={36} height={36} className="mark" />
+          VaidyaCare
         </Link>
         <h1 style={{ fontFamily: "var(--font-serif)", fontWeight: 500, margin: "0 0 8px" }}>{title}</h1>
         {lede ? <p className="muted">{lede}</p> : null}

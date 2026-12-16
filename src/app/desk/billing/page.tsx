@@ -1,5 +1,5 @@
+import { BillRowActions } from "@/components/BillRowActions";
 import { InvoiceComposer, type RxOffer } from "@/components/InvoiceComposer";
-import { collectPaymentAction } from "@/lib/actions";
 import { paiseToInr } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/session";
@@ -24,7 +24,7 @@ function rxUnits(item: {
 export default async function BillingPage() {
   const session = await readSession();
   if (!session) return null;
-  const [invoices, patients, inventory, encounters] = await Promise.all([
+  const [invoices, patients, inventory, services, encounters] = await Promise.all([
     prisma.invoice.findMany({
       where: { clinicId: session.clinicId },
       include: { patient: true, payments: true },
@@ -35,6 +35,10 @@ export default async function BillingPage() {
       orderBy: { name: "asc" },
     }),
     prisma.inventoryItem.findMany({
+      where: { clinicId: session.clinicId },
+      orderBy: { name: "asc" },
+    }),
+    prisma.serviceFee.findMany({
       where: { clinicId: session.clinicId },
       orderBy: { name: "asc" },
     }),
@@ -131,29 +135,11 @@ export default async function BillingPage() {
                       </span>
                     </td>
                     <td>
-                      {inv.status !== "paid" ? (
-                        <form action={collectPaymentAction} className="form-grid">
-                          <input type="hidden" name="invoiceId" value={inv.id} />
-                          <input
-                            name="amount"
-                            type="number"
-                            defaultValue={Math.round((inv.totalPaise - inv.paidPaise) / 100)}
-                          />
-                          <select name="method">
-                            <option value="cash">Cash</option>
-                            <option value="upi">UPI</option>
-                            <option value="card">Card</option>
-                            <option value="gateway">Desk pay (test)</option>
-                          </select>
-                          <button className="btn btn-ghost" type="submit">
-                            Collect
-                          </button>
-                        </form>
-                      ) : (
-                        <span className="muted">
-                          {inv.payments[0] ? inv.payments[0].receiptId : "settled"}
-                        </span>
-                      )}
+                      <BillRowActions
+                        id={inv.id}
+                        dueRupees={Math.max(0, Math.round((inv.totalPaise - inv.paidPaise) / 100))}
+                        canEdit={inv.paidPaise === 0}
+                      />
                     </td>
                   </tr>
                 );
@@ -176,6 +162,11 @@ export default async function BillingPage() {
               costPaise: i.costPaise,
             }))}
             rxOffers={rxOffers}
+            services={services.map((service) => ({
+              id: service.id,
+              name: service.name,
+              ratePaise: service.ratePaise,
+            }))}
           />
         </section>
       </div>

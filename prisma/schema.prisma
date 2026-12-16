@@ -40,6 +40,7 @@ model Clinic {
   invoices      Invoice[]
   messages      Message[]
   inventory     InventoryItem[]
+  serviceFees   ServiceFee[]
   expenses      Expense[]
   feedbacks     Feedback[]
 }
@@ -253,6 +254,16 @@ model InventoryItem {
   unit      String @default("pcs")
   reorderAt Int    @default(5)
   costPaise Int    @default(0)
+}
+
+model ServiceFee {
+  id        String @id @default(cuid())
+  clinicId  String
+  clinic    Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  name      String
+  ratePaise Int
+
+  @@index([clinicId])
 }
 
 model Expense {

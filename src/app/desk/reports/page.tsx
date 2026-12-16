@@ -1,7 +1,18 @@
-import { format, parseISO, startOfDay, endOfDay } from "date-fns";
+import {
+  eachDayOfInterval,
+  eachMonthOfInterval,
+  endOfDay,
+  endOfWeek,
+  format,
+  parseISO,
+  startOfDay,
+  startOfMonth,
+  startOfWeek,
+  subMonths,
+} from "date-fns";
 import Link from "next/link";
 import { PrintButton } from "@/components/PrintButton";
-import { inr2 } from "@/lib/money";
+import { inr2, paiseToInr } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/session";
 
@@ -17,6 +28,41 @@ const KINDS = [
 ] as const;
 
 type Line = { label: string; amountPaise: number };
+
+function IncomeChart({
+  title,
+  range,
+  paid,
+  billed,
+  rows,
+}: {
+  title: string;
+  range: string;
+  paid: number;
+  billed: number;
+  rows: { label: string; billed: number; paid: number }[];
+}) {
+  const max = Math.max(1, ...rows.map((row) => row.paid));
+  return (
+    <article className="panel">
+      <h2>{title}</h2>
+      <p className="muted">
+        {range} · collected {paiseToInr(paid)} · billed {paiseToInr(billed)}
+      </p>
+      <div className="col-chart">
+        {rows.map((row) => (
+          <div key={row.label}>
+            <em>{row.paid ? paiseToInr(row.paid) : "—"}</em>
+            <div className="stem-wrap">
+              <div className="stem" style={{ height: `${Math.max(row.paid ? 6 : 0, (row.paid / max) * 100)}%` }} />
+            </div>
+            <span>{row.label}</span>
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
 
 function parseLines(raw: string): Line[] {
   try {
@@ -40,6 +86,40 @@ export default async function ReportsPage({
   const toStr = sp.to || format(new Date(), "yyyy-MM-dd");
   const from = startOfDay(parseISO(fromStr));
   const to = endOfDay(parseISO(toStr));
+
+  const today = new Date();
+  const weekStart = startOfWeek(today, { weekStartsOn: 1 });
+  const weekEnd = endOfWeek(today, { weekStartsOn: 1 });
+  const chartFrom = startOfMonth(subMonths(today, 5));
+  const chartInvoices = await prisma.invoice.findMany({
+    where: {
+      clinicId: session.clinicId,
+      createdAt: { gte: chartFrom, lte: endOfDay(today) },
+    },
+    select: { createdAt: true, totalPaise: true, paidPaise: true },
+  });
+  const weekDays = eachDayOfInterval({ start: weekStart, end: weekEnd }).map((day) => {
+    const key = format(day, "yyyy-MM-dd");
+    const rows = chartInvoices.filter((inv) => format(inv.createdAt, "yyyy-MM-dd") === key);
+    return {
+      label: format(day, "EEE"),
+      billed: rows.reduce((sum, inv) => sum + inv.totalPaise, 0),
+      paid: rows.reduce((sum, inv) => sum + inv.paidPaise, 0),
+    };
+  });
+  const months = eachMonthOfInterval({ start: chartFrom, end: today }).map((month) => {
+    const key = format(month, "yyyy-MM");
+    const rows = chartInvoices.filter((inv) => format(inv.createdAt, "yyyy-MM") === key);
+    return {
+      label: format(month, "MMM"),
+      billed: rows.reduce((sum, inv) => sum + inv.totalPaise, 0),
+      paid: rows.reduce((sum, inv) => sum + inv.paidPaise, 0),
+    };
+  });
+  const weekPaid = weekDays.reduce((sum, day) => sum + day.paid, 0);
+  const weekBilled = weekDays.reduce((sum, day) => sum + day.billed, 0);
+  const monthsPaid = months.reduce((sum, month) => sum + month.paid, 0);
+  const monthsBilled = months.reduce((sum, month) => sum + month.billed, 0);
 
   const invoices = await prisma.invoice.findMany({
     where: {
@@ -101,6 +181,23 @@ export default async function ReportsPage({
         </div>
         <PrintButton />
       </div>
+
+      <section className="income-view">
+        <IncomeChart
+          title="This week"
+          range={`${format(weekStart, "d MMM")} – ${format(weekEnd, "d MMM")}`}
+          paid={weekPaid}
+          billed={weekBilled}
+          rows={weekDays}
+        />
+        <IncomeChart
+          title="Last 6 months"
+          range={`${format(chartFrom, "MMM yyyy")} – ${format(today, "MMM yyyy")}`}
+          paid={monthsPaid}
+          billed={monthsBilled}
+          rows={months}
+        />
+      </section>
 
       <form className="report-filters no-print panel" method="get">
         <input type="hidden" name="kind" value={kind} />

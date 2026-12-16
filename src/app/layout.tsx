@@ -19,11 +19,12 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "VaidyaDesk — clinic operations",
+  title: "VaidyaCare — clinic operations",
+  icons: { icon: "/icon.svg" },
   description:
     "Appointments, records, billing and reminders for Indian OPD practices. Independent software — not affiliated with any marketplace.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "VaidyaDesk" },
+  appleWebApp: { capable: true, title: "VaidyaCare" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
