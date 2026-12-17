@@ -6,14 +6,18 @@ import { readSession } from "@/lib/session";
 export default async function OfficePage() {
   const session = await readSession();
   if (!session) return null;
-  const [items, expenses] = await Promise.all([
+  const [items, services, expenses] = await Promise.all([
     prisma.inventoryItem.findMany({
+      where: { clinicId: session.clinicId },
+      orderBy: { name: "asc" },
+    }),
+    prisma.serviceFee.findMany({
       where: { clinicId: session.clinicId },
       orderBy: { name: "asc" },
     }),
     prisma.expense.findMany({
       where: { clinicId: session.clinicId },
-      orderBy: { spentOn: "desc" },
+      orderBy: { spentOn: "asc" },
     }),
   ]);
   const drugs = items.filter((item) => item.kind === "drug");
@@ -34,6 +38,11 @@ export default async function OfficePage() {
       <InventoryBoard
         drugs={drugs}
         supplies={supplies}
+        services={services.map((service) => ({
+          id: service.id,
+          name: service.name,
+          ratePaise: service.ratePaise,
+        }))}
         expenses={expenses.map((expense) => ({
           id: expense.id,
           category: expense.category,

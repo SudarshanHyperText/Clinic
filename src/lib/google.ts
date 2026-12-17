@@ -12,9 +12,18 @@ export function googleConfigured() {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 }
 
+export function requestOrigin(req: { headers: Headers; nextUrl: URL }) {
+  const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host)
+    .split(",")[0]
+    .trim();
+  const proto = (req.headers.get("x-forwarded-proto") || req.nextUrl.protocol.replace(":", ""))
+    .split(",")[0]
+    .trim();
+  return `${proto}://${host}`;
+}
+
 export function googleRedirectUri(origin: string) {
-  const base = (process.env.APP_URL || origin).replace(/\/$/, "");
-  return `${base}/api/auth/google/callback`;
+  return `${origin.replace(/\/$/, "")}/api/auth/google/callback`;
 }
 
 export async function makeOauthState() {

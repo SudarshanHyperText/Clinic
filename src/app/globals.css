@@ -273,6 +273,12 @@ textarea {
   color: var(--ink);
 }
 
+input.phone-bad,
+input:user-invalid {
+  border-color: #9b2c2c;
+  background: #fff6f6;
+}
+
 textarea {
   min-height: 90px;
   resize: vertical;
@@ -1182,6 +1188,34 @@ textarea {
   color: var(--moss-deep);
 }
 
+.inv-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.inv-tabs button {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inv-tabs button.on {
+  background: var(--moss-deep);
+  border-color: var(--moss-deep);
+  color: #fff;
+}
+
+.stock-scroll {
+  max-height: 420px;
+  overflow: auto;
+  margin-top: 16px;
+}
+
 .stock-search {
   display: grid;
   gap: 6px;
@@ -1194,14 +1228,28 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: center;
+  align-items: end;
 }
 
-.stock-edit input,
-.stock-edit select {
-  width: auto;
-  min-width: 88px;
+.stock-field {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  min-width: 96px;
   flex: 1;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--mute);
+}
+
+.stock-edit .stock-field input,
+.stock-edit .stock-field select {
+  width: 100%;
+  min-width: 0;
+}
+
+.stock-edit .btn {
+  margin-bottom: 2px;
 }
 
 .service-pick {

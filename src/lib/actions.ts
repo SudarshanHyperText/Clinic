@@ -181,15 +181,22 @@ export async function resetPasswordAction(
   await openDesk(user);
 }
 
+function tenDigitPhone(raw: string) {
+  const digits = raw.replace(/\D/g, "");
+  return /^\d{10}$/.test(digits) ? digits : "";
+}
+
 export async function createPatientAction(formData: FormData) {
   const session = await requireSession();
+  const phone = tenDigitPhone(String(formData.get("phone") || ""));
+  if (!phone) return;
   const displayId = await nextPatientId(session.clinicId);
   await prisma.patient.create({
     data: {
       clinicId: session.clinicId,
       displayId,
       name: String(formData.get("name") || "").trim(),
-      phone: String(formData.get("phone") || "").trim(),
+      phone,
       email: String(formData.get("email") || "") || null,
       gender: String(formData.get("gender") || "") || null,
       dob: String(formData.get("dob") || "") || null,
@@ -424,6 +431,29 @@ export async function addServiceFeeAction(formData: FormData) {
   await prisma.serviceFee.create({
     data: { clinicId: session.clinicId, name, ratePaise },
   });
+  refresh();
+}
+
+export async function updateServiceFeeAction(formData: FormData) {
+  const session = await requireSession();
+  const id = String(formData.get("id") || "");
+  const name = String(formData.get("name") || "").trim();
+  if (!name) return;
+  const fee = await prisma.serviceFee.findFirst({ where: { id, clinicId: session.clinicId } });
+  if (!fee) return;
+  await prisma.serviceFee.update({
+    where: { id: fee.id },
+    data: { name, ratePaise: rupeesToPaise(String(formData.get("rate") || 0)) },
+  });
+  refresh();
+}
+
+export async function deleteServiceFeeAction(formData: FormData) {
+  const session = await requireSession();
+  const id = String(formData.get("id") || "");
+  const fee = await prisma.serviceFee.findFirst({ where: { id, clinicId: session.clinicId } });
+  if (!fee) return;
+  await prisma.serviceFee.delete({ where: { id: fee.id } });
   refresh();
 }
 
@@ -763,11 +793,13 @@ export async function updatePatientAction(_prev: { saved?: boolean } | null, for
   if (photo instanceof File && photo.size > 0) {
     photoPath = `/uploads/${await savePublicFile(photo)}`;
   }
+  const phone = tenDigitPhone(String(formData.get("phone") || ""));
+  if (!phone) return;
   await prisma.patient.update({
     where: { id },
     data: {
       name: String(formData.get("name") || "").trim(),
-      phone: String(formData.get("phone") || "").trim(),
+      phone,
       secondaryPhone: String(formData.get("secondaryPhone") || "") || null,
       email: String(formData.get("email") || "") || null,
       gender: String(formData.get("gender") || "") || null,

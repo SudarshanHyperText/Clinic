@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { addExpenseAction, addInventoryAction, deleteInventoryAction, updateInventoryAction } from "@/lib/actions";
+import {
+  addExpenseAction,
+  addInventoryAction,
+  addServiceFeeAction,
+  deleteInventoryAction,
+  deleteServiceFeeAction,
+  updateInventoryAction,
+  updateServiceFeeAction,
+} from "@/lib/actions";
 import { paiseToInr } from "@/lib/money";
 
 export type StockItem = {
@@ -12,6 +20,12 @@ export type StockItem = {
   unit: string;
   reorderAt: number;
   costPaise: number;
+};
+
+type ServiceRow = {
+  id: string;
+  name: string;
+  ratePaise: number;
 };
 
 type ExpenseRow = {
@@ -26,21 +40,47 @@ const UNITS = ["tab", "cap", "ml", "sachet", "pcs", "strip", "bottle"];
 export function InventoryBoard({
   drugs,
   supplies,
+  services,
   expenses,
 }: {
   drugs: StockItem[];
   supplies: StockItem[];
+  services: ServiceRow[];
   expenses: ExpenseRow[];
 }) {
   const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<"drugs" | "supplies" | "service" | "expenses">("drugs");
   const needle = query.trim().toLowerCase();
   const matches = (item: StockItem) =>
     !needle ||
     item.name.toLowerCase().includes(needle) ||
     (item.sku || "").toLowerCase().includes(needle);
+  const shownServices = services.filter(
+    (service) => !needle || service.name.toLowerCase().includes(needle),
+  );
+  const shownExpenses = expenses.filter(
+    (expense) =>
+      !needle ||
+      expense.category.toLowerCase().includes(needle) ||
+      (expense.note || "").toLowerCase().includes(needle),
+  );
 
   return (
     <>
+    <div className="inv-tabs" role="tablist">
+      <button type="button" className={tab === "drugs" ? "on" : ""} onClick={() => setTab("drugs")}>
+        Drugs
+      </button>
+      <button type="button" className={tab === "supplies" ? "on" : ""} onClick={() => setTab("supplies")}>
+        Supplies
+      </button>
+      <button type="button" className={tab === "service" ? "on" : ""} onClick={() => setTab("service")}>
+        Service
+      </button>
+      <button type="button" className={tab === "expenses" ? "on" : ""} onClick={() => setTab("expenses")}>
+        Expenses
+      </button>
+    </div>
     <label className="stock-search">
       Search inventory
       <input
@@ -49,8 +89,8 @@ export function InventoryBoard({
         placeholder="Medicine, supply, or SKU"
       />
     </label>
-    <div className="grid-2">
-      <section className="panel">
+    {tab === "drugs" ? (
+    <section className="panel">
         <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Drugs</h2>
         <form action={addInventoryAction}>
           <input type="hidden" name="kind" value="drug" />
@@ -89,13 +129,16 @@ export function InventoryBoard({
             Add drug
           </button>
         </form>
+        <div className="stock-scroll">
         <StockTable
           items={drugs.filter(matches)}
           empty={needle ? "No medicine matches." : "No medicines yet. Add one above — it shows on Rx immediately."}
           showSku
         />
+        </div>
       </section>
-      <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
+    ) : null}
+    {tab === "supplies" ? (
         <section className="panel">
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Supplies</h2>
           <form action={addInventoryAction}>
@@ -118,19 +161,18 @@ export function InventoryBoard({
               Add supply
             </button>
           </form>
+          <div className="stock-scroll">
           <StockTable
             items={supplies.filter(matches)}
             empty={needle ? "No supply matches." : "No supplies yet."}
           />
+          </div>
         </section>
+    ) : null}
+    {tab === "service" ? <ServiceCatalog services={shownServices} /> : null}
+    {tab === "expenses" ? (
         <section className="panel">
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Expenses</h2>
-          {expenses.map((expense) => (
-            <p key={expense.id}>
-              {expense.category} · {paiseToInr(expense.amountPaise)}
-              <span className="muted"> — {expense.note}</span>
-            </p>
-          ))}
           <form action={addExpenseAction}>
             <label>Category</label>
             <input name="category" placeholder="Rent, lab, salary" required />
@@ -142,10 +184,94 @@ export function InventoryBoard({
               Log expense
             </button>
           </form>
+          <div className="stock-scroll">
+          {shownExpenses.length === 0 ? <p className="muted">No expenses yet.</p> : null}
+          {shownExpenses.map((expense) => (
+            <p key={expense.id}>
+              {expense.category} · {paiseToInr(expense.amountPaise)}
+              <span className="muted"> — {expense.note}</span>
+            </p>
+          ))}
+          </div>
         </section>
-      </div>
-    </div>
+    ) : null}
     </>
+  );
+}
+
+function ServiceCatalog({ services }: { services: ServiceRow[] }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  return (
+    <section className="panel">
+      <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Service</h2>
+      <form action={addServiceFeeAction}>
+        <div className="form-grid two">
+          <div>
+            <label>Service name</label>
+            <input name="name" placeholder="Consultation, bed, nursing" required />
+          </div>
+          <div>
+            <label>₹</label>
+            <input name="rate" type="number" min={0} required />
+          </div>
+        </div>
+        <button className="btn btn-solid" style={{ marginTop: 10 }} type="submit">
+          Add service
+        </button>
+      </form>
+      <div className="stock-scroll">
+        {services.length === 0 ? <p className="muted">No services yet.</p> : null}
+        {services.map((service) =>
+          editing === service.id ? (
+            <form
+              key={service.id}
+              className="stock-edit"
+              action={async (formData) => {
+                await updateServiceFeeAction(formData);
+                setEditing(null);
+              }}
+            >
+              <input type="hidden" name="id" value={service.id} />
+              <label className="stock-field">
+                Name
+                <input name="name" defaultValue={service.name} required />
+              </label>
+              <label className="stock-field">
+                ₹
+                <input name="rate" type="number" min={0} defaultValue={Math.round(service.ratePaise / 100)} required />
+              </label>
+              <button className="btn btn-solid" type="submit">
+                Save
+              </button>
+              <button className="btn btn-ghost" type="button" onClick={() => setEditing(null)}>
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <p key={service.id} className="bill-edit-line">
+              <strong>{service.name}</strong>
+              <span>
+                ₹{Math.round(service.ratePaise / 100)}
+                <button className="btn btn-ghost" type="button" onClick={() => setEditing(service.id)}>
+                  Edit
+                </button>
+                <form
+                  action={deleteServiceFeeAction}
+                  onSubmit={(event) => {
+                    if (!confirm(`Delete ${service.name}?`)) event.preventDefault();
+                  }}
+                >
+                  <input type="hidden" name="id" value={service.id} />
+                  <button className="btn btn-ghost" type="submit">
+                    Delete
+                  </button>
+                </form>
+              </span>
+            </p>
+          ),
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -177,30 +303,48 @@ function StockTable({
           editing === item.id ? (
             <tr key={item.id}>
               <td colSpan={5}>
-                <form action={updateInventoryAction} className="stock-edit">
+                <form
+                  className="stock-edit"
+                  action={async (formData) => {
+                    await updateInventoryAction(formData);
+                    setEditing(null);
+                  }}
+                >
                   <input type="hidden" name="id" value={item.id} />
-                  <input name="name" defaultValue={item.name} required aria-label="Name" />
+                  <label className="stock-field">
+                    Name
+                    <input name="name" defaultValue={item.name} required />
+                  </label>
                   {showSku ? (
-                    <input name="sku" defaultValue={item.sku || ""} aria-label="SKU" placeholder="SKU" />
+                    <label className="stock-field">
+                      SKU
+                      <input name="sku" defaultValue={item.sku || ""} />
+                    </label>
                   ) : (
                     <input type="hidden" name="sku" value={item.sku || ""} />
                   )}
-                  <input name="qty" type="number" min={0} defaultValue={item.qty} aria-label="Qty" />
-                  <select name="unit" defaultValue={item.unit} aria-label="Unit">
-                    {(UNITS.includes(item.unit) ? UNITS : [item.unit, ...UNITS]).map((unit) => (
-                      <option key={unit} value={unit}>
-                        {unit}
-                      </option>
-                    ))}
-                  </select>
-                  <input name="reorderAt" type="number" min={0} defaultValue={item.reorderAt} aria-label="Reorder at" />
-                  <input
-                    name="price"
-                    type="number"
-                    min={0}
-                    defaultValue={Math.round(item.costPaise / 100)}
-                    aria-label="Sale price"
-                  />
+                  <label className="stock-field">
+                    Qty
+                    <input name="qty" type="number" min={0} defaultValue={item.qty} />
+                  </label>
+                  <label className="stock-field">
+                    Unit
+                    <select name="unit" defaultValue={item.unit}>
+                      {(UNITS.includes(item.unit) ? UNITS : [item.unit, ...UNITS]).map((unit) => (
+                        <option key={unit} value={unit}>
+                          {unit}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="stock-field">
+                    Reorder at
+                    <input name="reorderAt" type="number" min={0} defaultValue={item.reorderAt} />
+                  </label>
+                  <label className="stock-field">
+                    Sale ₹
+                    <input name="price" type="number" min={0} defaultValue={Math.round(item.costPaise / 100)} />
+                  </label>
                   <button className="btn btn-solid" type="submit">
                     Save
                   </button>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PatientBrowser } from "@/components/PatientBrowser";
+import { PhoneField } from "@/components/PhoneField";
 import { addGroupAction, createPatientAction } from "@/lib/actions";
 import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/session";
@@ -56,7 +57,7 @@ export default async function PatientsPage({
               </div>
               <div>
                 <label>Phone</label>
-                <input name="phone" required />
+                <PhoneField />
               </div>
               <div>
                 <label>Gender</label>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { addServiceFeeAction, createInvoiceAction } from "@/lib/actions";
+import { createInvoiceAction } from "@/lib/actions";
 
 export type RxOffer = {
   patientId: string;
@@ -39,7 +39,7 @@ export function InvoiceComposer({
   services: { id: string; name: string; ratePaise: number }[];
 }) {
   const [patientId, setPatientId] = useState(patients[0]?.id || "");
-  const [tab, setTab] = useState<"rx" | "stock" | "extra">("rx");
+  const [tab, setTab] = useState<"rx" | "drugs" | "supplies" | "service">("rx");
   const [lines, setLines] = useState<Line[]>([]);
 
   const rxForPatient = useMemo(
@@ -91,12 +91,15 @@ export function InvoiceComposer({
 
       <div style={{ display: "flex", gap: 6, margin: "12px 0", flexWrap: "wrap" }}>
         <button type="button" className={`btn ${tab === "rx" ? "btn-solid" : "btn-ghost"}`} onClick={() => setTab("rx")}>
-          Prescriptions
+          Prescription
         </button>
-        <button type="button" className={`btn ${tab === "stock" ? "btn-solid" : "btn-ghost"}`} onClick={() => setTab("stock")}>
-          Inventory
+        <button type="button" className={`btn ${tab === "drugs" ? "btn-solid" : "btn-ghost"}`} onClick={() => setTab("drugs")}>
+          Drugs
         </button>
-        <button type="button" className={`btn ${tab === "extra" ? "btn-solid" : "btn-ghost"}`} onClick={() => setTab("extra")}>
+        <button type="button" className={`btn ${tab === "supplies" ? "btn-solid" : "btn-ghost"}`} onClick={() => setTab("supplies")}>
+          Supplies
+        </button>
+        <button type="button" className={`btn ${tab === "service" ? "btn-solid" : "btn-ghost"}`} onClick={() => setTab("service")}>
           Service
         </button>
       </div>
@@ -138,9 +141,11 @@ export function InvoiceComposer({
         </div>
       ) : null}
 
-      {tab === "stock" ? (
+      {tab === "drugs" || tab === "supplies" ? (
         <div>
-          {inventory.map((it) => (
+          {inventory
+            .filter((it) => (tab === "drugs" ? it.kind === "drug" : it.kind !== "drug"))
+            .map((it) => (
             <p key={it.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
               <span>
                 {it.name}
@@ -168,10 +173,13 @@ export function InvoiceComposer({
               </button>
             </p>
           ))}
+          {inventory.filter((it) => (tab === "drugs" ? it.kind === "drug" : it.kind !== "drug")).length === 0 ? (
+            <p className="muted">{tab === "drugs" ? "No drugs in Inventory." : "No supplies in Inventory."}</p>
+          ) : null}
         </div>
       ) : null}
 
-      {tab === "extra" ? (
+      {tab === "service" ? (
         <ServicePicker
           services={services}
           onAdd={(label, rate) => addLine({ label, qty: 1, rate, inventoryId: "" })}
@@ -241,29 +249,13 @@ function ServicePicker({
   onAdd: (label: string, rate: number) => void;
 }) {
   const [serviceId, setServiceId] = useState(services[0]?.id || "");
-  const [name, setName] = useState("");
-  const [rate, setRate] = useState("");
-  const [saving, setSaving] = useState(false);
   const selected = services.find((service) => service.id === serviceId) || services[0];
-
-  async function saveService() {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    setSaving(true);
-    const data = new FormData();
-    data.set("name", trimmed);
-    data.set("rate", rate || "0");
-    await addServiceFeeAction(data);
-    setName("");
-    setRate("");
-    setSaving(false);
-  }
 
   return (
     <div>
       <label>Saved service</label>
       {services.length === 0 ? (
-        <p className="muted">No services yet. Save one below, then pick it from this list.</p>
+        <p className="muted">No services yet. Add them under Inventory → Service.</p>
       ) : (
         <div className="service-pick">
           <select value={selected?.id || ""} onChange={(e) => setServiceId(e.target.value)}>
@@ -277,28 +269,12 @@ function ServicePicker({
             type="button"
             className="btn btn-ghost"
             disabled={!selected}
-            onClick={() =>
-              selected && onAdd(selected.name, Math.round(selected.ratePaise / 100))
-            }
+            onClick={() => selected && onAdd(selected.name, Math.round(selected.ratePaise / 100))}
           >
             Add
           </button>
         </div>
       )}
-      <p className="hint">Save a charge once. Next bills can pick it from the list.</p>
-      <div className="form-grid two">
-        <div>
-          <label>New service</label>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Bed, nursing, visit" />
-        </div>
-        <div>
-          <label>₹</label>
-          <input value={rate} onChange={(e) => setRate(e.target.value)} type="number" min={0} />
-        </div>
-      </div>
-      <button type="button" className="btn btn-ghost" disabled={saving || !name.trim()} onClick={saveService}>
-        {saving ? "Saving…" : "Save service"}
-      </button>
     </div>
   );
 }

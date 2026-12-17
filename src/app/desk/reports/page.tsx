@@ -16,6 +16,13 @@ import { inr2, paiseToInr } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/session";
 
+const CATS = [
+  { id: "income", label: "Income" },
+  { id: "daily", label: "Daily summary" },
+  { id: "due", label: "Amount due" },
+  { id: "expenses", label: "Expenses" },
+] as const;
+
 const KINDS = [
   { id: "invoices", label: "All invoices" },
   { id: "daily", label: "Daily invoiced income" },
@@ -82,6 +89,7 @@ export default async function ReportsPage({
   if (!session) return null;
   const sp = await searchParams;
   const kind = KINDS.some((k) => k.id === sp.kind) ? sp.kind! : "invoices";
+  const cat = CATS.some((c) => c.id === sp.cat) ? sp.cat! : "income";
   const fromStr = sp.from || format(new Date(Date.now() - 1000 * 60 * 60 * 24 * 30), "yyyy-MM-dd");
   const toStr = sp.to || format(new Date(), "yyyy-MM-dd");
   const from = startOfDay(parseISO(fromStr));
@@ -130,12 +138,47 @@ export default async function ReportsPage({
     orderBy: { createdAt: "asc" },
   });
 
+  const todayStr = format(today, "yyyy-MM-dd");
+  const [payments, openInvoices, expenses] = await Promise.all([
+    prisma.payment.findMany({
+      where: {
+        createdAt: { gte: from, lte: to },
+        invoice: { clinicId: session.clinicId },
+      },
+      include: { invoice: { include: { patient: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.invoice.findMany({
+      where: { clinicId: session.clinicId, status: { not: "paid" } },
+      include: { patient: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.expense.findMany({
+      where: { clinicId: session.clinicId, spentOn: { gte: from, lte: to } },
+      orderBy: { spentOn: "desc" },
+    }),
+  ]);
+  const dueInvoices = openInvoices.filter((inv) => inv.paidPaise < inv.totalPaise);
+  const dueByPatient = new Map<string, { name: string; bills: number; due: number }>();
+  for (const inv of dueInvoices) {
+    const cur = dueByPatient.get(inv.patientId) || { name: inv.patient.name, bills: 0, due: 0 };
+    cur.bills += 1;
+    cur.due += inv.totalPaise - inv.paidPaise;
+    dueByPatient.set(inv.patientId, cur);
+  }
+  const collected = payments.reduce((sum, payment) => sum + payment.amountPaise, 0);
+  const byMethod = new Map<string, number>();
+  for (const payment of payments) {
+    byMethod.set(payment.method, (byMethod.get(payment.method) || 0) + payment.amountPaise);
+  }
+  const expenseTotal = expenses.reduce((sum, expense) => sum + expense.amountPaise, 0);
+
   const cost = invoices.reduce((s, i) => s + i.totalPaise, 0);
   const discount = 0;
   const tax = 0;
   const paid = invoices.reduce((s, i) => s + i.paidPaise, 0);
   const q = (extra: Record<string, string>) => {
-    const p = new URLSearchParams({ from: fromStr, to: toStr, cat: "income", kind, ...extra });
+    const p = new URLSearchParams({ from: fromStr, to: toStr, cat, kind, ...extra });
     return `/desk/reports?${p.toString()}`;
   };
 
@@ -203,8 +246,12 @@ export default async function ReportsPage({
         <input type="hidden" name="kind" value={kind} />
         <div>
           <label>Category</label>
-          <select name="cat" defaultValue="income">
-            <option value="income">Income</option>
+          <select name="cat" defaultValue={cat}>
+            {CATS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
           </select>
         </div>
         <div>
@@ -218,8 +265,136 @@ export default async function ReportsPage({
         <button className="btn btn-solid" type="submit">
           Apply
         </button>
+        <Link className="btn btn-ghost" href={`/desk/reports?cat=${cat}&kind=${kind}&from=${todayStr}&to=${todayStr}`}>
+          Today
+        </Link>
       </form>
 
+      {cat === "daily" ? (
+        <section className="panel">
+          <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>
+            Daily summary · {format(from, "d MMM yyyy")} – {format(to, "d MMM yyyy")}
+          </h2>
+          <div className="summary-pills">
+            <div>
+              <span>Billed</span>
+              <strong>{inr2(cost)}</strong>
+            </div>
+            <div>
+              <span>Collected</span>
+              <strong>{inr2(collected)}</strong>
+            </div>
+            <div>
+              <span>Still due on these bills</span>
+              <strong>{inr2(Math.max(0, cost - paid))}</strong>
+            </div>
+          </div>
+          <h3>By payment mode</h3>
+          {byMethod.size === 0 ? <p className="muted">No payment collected in this range.</p> : null}
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Mode</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...byMethod.entries()].map(([method, amount]) => (
+                <tr key={method}>
+                  <td>{method}</td>
+                  <td>{inr2(amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h3>Bills</h3>
+          {invoices.length === 0 ? <p className="muted">No bills in this range.</p> : null}
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Bill</th>
+                <th>Patient</th>
+                <th>Billed</th>
+                <th>Paid</th>
+              </tr>
+            </thead>
+            <tbody>
+              {invoices.map((inv) => (
+                <tr key={inv.id}>
+                  <td>{inv.displayId}</td>
+                  <td>
+                    <Link href={`/desk/patients/${inv.patientId}`}>{inv.patient.name}</Link>
+                  </td>
+                  <td>{inr2(inv.totalPaise)}</td>
+                  <td>{inr2(inv.paidPaise)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
+
+      {cat === "due" ? (
+        <section className="panel">
+          <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Amount due</h2>
+          <p className="muted">Outstanding now · {inr2([...dueByPatient.values()].reduce((sum, row) => sum + row.due, 0))}</p>
+          {dueByPatient.size === 0 ? <p className="muted">Nothing pending.</p> : null}
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Patient</th>
+                <th>Bills</th>
+                <th>Due</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...dueByPatient.entries()]
+                .sort((a, b) => b[1].due - a[1].due)
+                .map(([id, row]) => (
+                  <tr key={id}>
+                    <td>
+                      <Link href={`/desk/patients/${id}`}>{row.name}</Link>
+                    </td>
+                    <td>{row.bills}</td>
+                    <td>{inr2(row.due)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
+
+      {cat === "expenses" ? (
+        <section className="panel">
+          <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>
+            Expenses · {format(from, "d MMM yyyy")} – {format(to, "d MMM yyyy")}
+          </h2>
+          <p className="muted">Spent {inr2(expenseTotal)}</p>
+          {expenses.length === 0 ? <p className="muted">No expenses in this range.</p> : null}
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Note</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {expenses.map((expense) => (
+                <tr key={expense.id}>
+                  <td>{format(expense.spentOn, "d MMM yyyy")}</td>
+                  <td>{expense.category}</td>
+                  <td>{expense.note || "—"}</td>
+                  <td>{inr2(expense.amountPaise)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
+
+      {cat === "income" ? (
       <div className="report-layout">
         <div>
           <p className="muted">
@@ -419,6 +594,7 @@ export default async function ReportsPage({
           ))}
         </aside>
       </div>
+      ) : null}
     </>
   );
 }

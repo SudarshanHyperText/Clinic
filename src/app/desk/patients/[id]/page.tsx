@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { HistoryEditor } from "@/components/HistoryEditor";
+import { PhoneField } from "@/components/PhoneField";
 import { ProfileSaveForm, SaveProfileButton } from "@/components/ProfileSaveForm";
 import { BLOOD_GROUPS } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
@@ -88,7 +89,7 @@ export default async function PatientProfilePage({
           </div>
           <div>
             <label>Primary mobile</label>
-            <input name="phone" defaultValue={patient.phone} required />
+            <PhoneField defaultValue={patient.phone} />
           </div>
           <div>
             <label>Secondary mobile</label>

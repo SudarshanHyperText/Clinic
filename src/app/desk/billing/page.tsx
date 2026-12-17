@@ -150,7 +150,7 @@ export default async function BillingPage() {
         <section className="panel ledger-new">
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>New invoice</h2>
           <p className="hint">
-            Add from last prescription or Inventory. Stock drops when you save the bill, not when Rx is written.
+            Prescription, drugs, supplies, or a saved service. Stock drops when you save the bill, not when the prescription is written.
           </p>
           <InvoiceComposer
             patients={patients.map((p) => ({ id: p.id, name: p.name }))}
