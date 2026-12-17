@@ -785,8 +785,8 @@ async function savePublicFile(file: File) {
   return storedName;
 }
 
-export async function updatePatientAction(_prev: { saved?: boolean } | null, formData: FormData) {
-  const session = await requireSession();
+export async function updatePatientAction(_prev: { saved?: boolean } | null | undefined, formData: FormData) {
+const session = await requireSession();
   const id = String(formData.get("id"));
   const photo = formData.get("photo");
   let photoPath: string | undefined;
