@@ -82,7 +82,13 @@ export default function Home() {
           </article>
         ))}
       </section>
-      <footer className="foot">India's best clinic software</footer>
+      <footer className="foot">
+        <p>India's best clinic software</p>
+        <p className="foot-contact">
+          Contact
+          <a href="tel:+918237605568">+91 82376 05568</a>
+        </p>
+      </footer>
     </div>
   );
 }
