@@ -14,6 +14,7 @@ const NAV = [
   { href: "/desk/office", label: "Inventory", icon: "box" },
   { href: "/desk/settings", label: "Settings", icon: "gear" },
   { href: "/desk/contact", label: "Contact", icon: "phone" },
+  { href: "/desk/admin", label: "Clinics", icon: "clinics" },
 ] as const;
 
 function NavIcon({ name }: { name: (typeof NAV)[number]["icon"] }) {
@@ -84,6 +85,14 @@ function NavIcon({ name }: { name: (typeof NAV)[number]["icon"] }) {
       </svg>
     );
   }
+  if (name === "clinics") {
+    return (
+      <svg {...common}>
+        <path d="M4 20.5V9.5L12 4l8 5.5v11" />
+        <path d="M9 20.5v-6h6v6" />
+      </svg>
+    );
+  }
   return (
     <svg {...common}>
       <path d="M8.2 3.8h2.2l1 3.4-1.8 1.1a11 11 0 0 0 5.1 5.1l1.1-1.8 3.4 1v2.2A1.8 1.8 0 0 1 17.4 20 14.2 14.2 0 0 1 4 6.6a1.8 1.8 0 0 1 1.8-1.8h2.4Z" />
@@ -94,13 +103,16 @@ function NavIcon({ name }: { name: (typeof NAV)[number]["icon"] }) {
 export function DeskChrome({
   userName,
   role,
+  showAdmin = false,
   children,
 }: {
   userName: string;
   role: string;
+  showAdmin?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const items = NAV.filter((item) => item.href !== "/desk/admin" || showAdmin);
 
   return (
     <div className="desk-shell">
@@ -116,7 +128,7 @@ export function DeskChrome({
           <strong>VaidyaCare</strong>
         </Link>
         <nav>
-          {NAV.map((item) => {
+          {items.map((item) => {
             const on = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link key={item.href} href={item.href} className={on ? "on" : ""}>
@@ -137,7 +149,7 @@ export function DeskChrome({
       <div className="desk-main">{children}</div>
       <nav className="mobile-tabs" aria-label="Sections">
         <div className="mobile-tabs-scroll">
-          {NAV.map((item) => {
+          {items.map((item) => {
             const on = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link key={item.href} href={item.href} className={on ? "on" : ""}>

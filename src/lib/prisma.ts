@@ -5,7 +5,7 @@ const globalForPrisma = globalThis as unknown as {
   prismaGen?: number;
 };
 
-const GEN = 5;
+const GEN = 7;
 
 export const prisma =
   globalForPrisma.prismaGen === GEN && globalForPrisma.prisma

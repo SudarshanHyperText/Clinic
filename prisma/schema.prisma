@@ -30,6 +30,8 @@ model Clinic {
   nextReceiptSeq  Int      @default(1001)
   smsBalance      Int      @default(3000)
   plan            String   @default("clinic")
+  status          String   @default("active")
+  accessUntil     DateTime?
   createdAt       DateTime @default(now())
 
   users         User[]

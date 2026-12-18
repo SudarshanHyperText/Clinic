@@ -140,6 +140,7 @@ export async function signInGoogleUser(profile: {
         name: `${first}'s clinic`,
         email: profile.email,
         plan: "solo",
+        status: "pending",
         users: {
           create: {
             name: profile.name,

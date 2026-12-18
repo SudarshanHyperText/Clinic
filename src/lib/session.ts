@@ -1,6 +1,9 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
+import { clinicIsOpen } from "./access";
+import { prisma } from "./prisma";
 
 const COOKIE = "vd_session";
 
@@ -65,6 +68,13 @@ export async function requireSession() {
   const session = await readSession();
   if (!session) {
     throw new Error("UNAUTHENTICATED");
+  }
+  const clinic = await prisma.clinic.findUnique({
+    where: { id: session.clinicId },
+    select: { status: true, accessUntil: true },
+  });
+  if (!clinicIsOpen(clinic, session.email)) {
+    redirect("/desk/locked");
   }
   return session;
 }

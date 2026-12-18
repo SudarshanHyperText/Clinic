@@ -1,5 +1,7 @@
+import { format } from "date-fns";
 import { PracticeSaveForm, SavePracticeButton } from "@/components/PracticeSaveForm";
 import { addDoctorAction, renameDoctorAction } from "@/lib/actions";
+import { accessLeftText } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/session";
 
@@ -18,8 +20,17 @@ export default async function SettingsPage({
   });
   if (!clinic) return null;
 
+  const until =
+    clinic.status === "active" && clinic.accessUntil
+      ? ` · until ${format(clinic.accessUntil, "d MMM yyyy")}`
+      : "";
+
   return (
     <>
+      <p className="access-banner">
+        {accessLeftText(clinic.status, clinic.accessUntil)}
+        {until}
+      </p>
       <div className="page-head">
         <div>
           <h1>Practice</h1>

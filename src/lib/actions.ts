@@ -2,15 +2,16 @@
 
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "crypto";
-import { addMinutes } from "date-fns";
+import { addDays, addMinutes } from "date-fns";
 import { mkdir, writeFile } from "fs/promises";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import nodePath from "path";
+import { deskPath, isAdminEmail } from "./access";
 import { nextInvoiceId, nextPatientId, nextReceiptId, shareToken } from "./ids";
 import { rupeesToPaise } from "./money";
 import { prisma } from "./prisma";
-import { clearSessionCookie, requireSession, setSessionCookie } from "./session";
+import { clearSessionCookie, readSession, requireSession, setSessionCookie } from "./session";
 
 function refresh() {
   revalidatePath("/", "layout");
@@ -55,7 +56,11 @@ export async function loginAction(_prev: { error?: string } | null | undefined, 
     role: user.role,
     email: user.email,
   });
-  redirect("/desk/calendar");
+  const clinic = await prisma.clinic.findUnique({
+    where: { id: user.clinicId },
+    select: { status: true, accessUntil: true },
+  });
+  redirect(deskPath(clinic, user.email));
 }
 
 export async function logoutAction() {
@@ -77,7 +82,11 @@ async function openDesk(user: {
     role: user.role,
     email: user.email,
   });
-  redirect("/desk/calendar");
+  const clinic = await prisma.clinic.findUnique({
+    where: { id: user.clinicId },
+    select: { status: true, accessUntil: true },
+  });
+  redirect(deskPath(clinic, user.email));
 }
 
 export async function signupAction(
@@ -108,6 +117,7 @@ export async function signupAction(
       name: clinicName,
       email,
       plan: "solo",
+      status: "pending",
       users: {
         create: {
           name,
@@ -1029,4 +1039,40 @@ export async function choosePlanAction(formData: FormData) {
     data: { plan: String(formData.get("plan") || "solo") },
   });
   refresh();
+}
+
+const ACCESS_PIN = "1234";
+
+export async function saveClinicAccessAction(
+  _prev: { error?: string; saved?: boolean } | null | undefined,
+  formData: FormData,
+) {
+  const session = await readSession();
+  if (!session || !isAdminEmail(session.email)) return { error: "Not allowed." };
+  if (String(formData.get("pin") || "") !== ACCESS_PIN) return { error: "PIN did not match." };
+
+  const clinics = await prisma.clinic.findMany({ select: { id: true } });
+  const updates: { id: string; status: string; accessUntil: Date | null }[] = [];
+  for (const clinic of clinics) {
+    const span = String(formData.get(`span-${clinic.id}`) || "keep");
+    if (span === "keep") continue;
+    if (span === "stop") {
+      updates.push({ id: clinic.id, status: "pending", accessUntil: null });
+      continue;
+    }
+    const days = span === "custom" ? Number(formData.get(`days-${clinic.id}`)) : Number(span);
+    if (!Number.isInteger(days) || days < 1 || days > 3650) {
+      return { error: "Enter the number of days for a custom span." };
+    }
+    updates.push({ id: clinic.id, status: "active", accessUntil: addDays(new Date(), days) });
+  }
+
+  for (const update of updates) {
+    await prisma.clinic.update({
+      where: { id: update.id },
+      data: { status: update.status, accessUntil: update.accessUntil },
+    });
+  }
+  refresh();
+  return { saved: true };
 }

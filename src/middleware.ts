@@ -19,10 +19,12 @@ export async function middleware(req: NextRequest) {
   }
   try {
     await jwtVerify(token, secret());
-    return NextResponse.next();
   } catch {
     return NextResponse.redirect(new URL("/login", req.url));
   }
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-pathname", req.nextUrl.pathname);
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 export const config = { matcher: ["/desk/:path*"] };

@@ -1,12 +1,10 @@
 import { format } from "date-fns";
-import { sendMessageAction } from "@/lib/actions";
 import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/session";
 
 export default async function CommsPage() {
   const session = await readSession();
   if (!session) return null;
-  const clinic = await prisma.clinic.findUnique({ where: { id: session.clinicId } });
   const messages = await prisma.message.findMany({
     where: { clinicId: session.clinicId },
     orderBy: { createdAt: "desc" },
@@ -22,7 +20,7 @@ export default async function CommsPage() {
       <div className="page-head">
         <div>
           <h1>Outreach</h1>
-          <p className="sub">SMS credits on this seat: {clinic?.smsBalance ?? 0}</p>
+          <p className="comms-note">For now, it will take 3 working days to start this service.</p>
         </div>
       </div>
       <div className="grid-2">
@@ -32,7 +30,7 @@ export default async function CommsPage() {
             Demo marks the note as sent and decrements the credit counter. On Hostinger, swap
             this action for MSG91 / WhatsApp.
           </p>
-          <form action={sendMessageAction}>
+          <form>
             <label>Channel</label>
             <select name="channel">
               <option value="sms">SMS</option>
@@ -60,8 +58,12 @@ export default async function CommsPage() {
             <input name="toEmail" type="email" />
             <label>Body</label>
             <textarea name="body" required placeholder="Green Canopy: your visit is tomorrow at 10:00." />
-            <button className="btn btn-solid" style={{ marginTop: 12 }} type="submit">
-              Log & send (demo)
+            <button className="btn btn-solid btn-locked" style={{ marginTop: 12 }} type="button" disabled>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="9" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              </svg>
+              Log & send
             </button>
           </form>
         </section>

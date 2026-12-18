@@ -41,7 +41,6 @@ export default function Home() {
       </header>
       <section className="hero">
         <div>
-          <p className="chip">For a small OPD</p>
           <h1>The front desk, from the first walk-in to the bill.</h1>
           <p className="lede">
             VaidyaCare keeps the day in one place: who is waiting, the patient
@@ -83,7 +82,7 @@ export default function Home() {
           </article>
         ))}
       </section>
-      <footer className="foot">VaidyaCare — clinic desk software for a small OPD.</footer>
+      <footer className="foot">India's best clinic software</footer>
     </div>
   );
 }

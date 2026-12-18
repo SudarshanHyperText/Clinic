@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clinicGate, deskPath } from "@/lib/access";
 import {
   exchangeGoogleCode,
   googleConfigured,
@@ -25,7 +26,8 @@ export async function GET(req: NextRequest) {
   try {
     const profile = await exchangeGoogleCode(code, origin);
     const session = await signInGoogleUser(profile);
-    const res = NextResponse.redirect(new URL("/desk/calendar", origin));
+    const clinic = await clinicGate(session.clinicId);
+    const res = NextResponse.redirect(new URL(deskPath(clinic, session.email), origin));
     await attachSessionCookie(res, session);
     return res;
   } catch (err) {
