@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import nodePath from "path";
 import { deskPath, isAdminEmail } from "./access";
+import { clinicHm, clinicYmd, parseClinicLocal, timeInClinicHours } from "./clinicTime";
 import { nextInvoiceId, nextPatientId, nextReceiptId, shareToken } from "./ids";
 import { rupeesToPaise } from "./money";
 import { prisma } from "./prisma";
@@ -232,7 +233,7 @@ export async function createPatientAction(formData: FormData) {
 
 export async function createAppointmentAction(formData: FormData) {
   const session = await requireSession();
-  const startsAt = new Date(String(formData.get("startsAt")));
+  const startsAt = parseClinicLocal(String(formData.get("startsAt")));
   const minutes = Number(formData.get("duration") || 20);
   await prisma.appointment.create({
     data: {
@@ -257,12 +258,10 @@ export async function walkInAction(formData: FormData) {
   const doctorId = String(formData.get("doctorId"));
   const reason = String(formData.get("reason") || "").trim();
   if (!name || !doctorId) return;
-  const time = String(formData.get("time") || "");
-  const startsAt = new Date();
-  const [hour, minute] = time.split(":").map(Number);
-  if (!Number.isNaN(hour) && !Number.isNaN(minute)) {
-    startsAt.setHours(hour, minute, 0, 0);
-  }
+  const time = String(formData.get("time") || clinicHm()).slice(0, 5);
+  const clinic = await prisma.clinic.findUnique({ where: { id: session.clinicId } });
+  if (!clinic || !timeInClinicHours(time, clinic)) return;
+  const startsAt = parseClinicLocal(`${clinicYmd()}T${time}`);
   const endsAt = addMinutes(startsAt, 20);
   if (await doctorBusy(session.clinicId, doctorId, startsAt, endsAt)) {
     redirect("/desk/calendar?clash=1");
@@ -304,6 +303,7 @@ export async function setAppointmentStatus(formData: FormData) {
   const session = await requireSession();
   const id = String(formData.get("id"));
   const status = String(formData.get("status"));
+  if (!["waiting", "engaged", "completed", "cancelled"].includes(status)) return;
   const appt = await prisma.appointment.findFirst({
     where: { id, clinicId: session.clinicId },
   });
@@ -323,7 +323,7 @@ export async function moveAppointmentAction(formData: FormData) {
     where: { id, clinicId: session.clinicId },
   });
   if (!appt) return;
-  const startsAt = new Date(String(formData.get("startsAt")));
+  const startsAt = parseClinicLocal(String(formData.get("startsAt")));
   const minutes = Number(formData.get("duration") || 15);
   if (Number.isNaN(startsAt.getTime())) return;
   const endsAt = addMinutes(startsAt, minutes);
@@ -737,7 +737,7 @@ export async function bookSlotAction(formData: FormData) {
   const name = String(formData.get("name") || "").trim();
   const phone = String(formData.get("phone") || "").trim();
   const doctorId = String(formData.get("doctorId"));
-  const startsAt = new Date(String(formData.get("startsAt")));
+  const startsAt = parseClinicLocal(String(formData.get("startsAt")));
   const minutes = Number(formData.get("duration") || 15);
   if (!name || Number.isNaN(startsAt.getTime())) return;
   const endsAt = addMinutes(startsAt, minutes);

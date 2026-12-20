@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { walkInAction } from "@/lib/actions";
+import { clinicHoursLabel, timeInClinicHours, type ClinicHours } from "@/lib/clinicTime";
 
 type Row = {
   id: string;
@@ -12,6 +13,7 @@ type Row = {
   source: string;
   status: string;
   isNew: boolean;
+  endsAt: string;
 };
 
 type Doctor = { id: string; name: string };
@@ -20,13 +22,22 @@ export function TodayBoard({
   rows,
   doctors,
   defaultTime,
+  hours,
 }: {
   rows: Row[];
   doctors: Doctor[];
   defaultTime: string;
+  hours: ClinicHours;
 }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"all" | "online" | "offline">("all");
+  const [now, setNow] = useState(() => Date.now());
+  const [hoursError, setHoursError] = useState(false);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const waiting = rows.filter((r) => r.status === "waiting").length;
   const engaged = rows.filter((r) => r.status === "engaged").length;
@@ -42,11 +53,25 @@ export function TodayBoard({
         Add Walk-in Appointment
       </button>
       {open ? (
-        <form className="walkin-form" action={walkInAction}>
+        <form
+          className="walkin-form"
+          action={walkInAction}
+          onSubmit={(event) => {
+            const time = String(new FormData(event.currentTarget).get("time") || "");
+            if (!timeInClinicHours(time, hours)) {
+              event.preventDefault();
+              setHoursError(true);
+              return;
+            }
+            setHoursError(false);
+          }}
+        >
           <label>Patient name</label>
           <input name="name" required />
           <label>Time</label>
           <input name="time" type="time" required defaultValue={defaultTime} />
+          <p className="hint">Clinic hours: {clinicHoursLabel(hours)}</p>
+          {hoursError ? <p className="err">Pick a time inside clinic hours.</p> : null}
           <label>Phone number</label>
           <input name="phone" placeholder="Optional" />
           <label>Doctor</label>
@@ -98,7 +123,7 @@ export function TodayBoard({
       </div>
       <div className="day-list">
         {visible.map((a) => (
-          <div className="day-row" key={a.id}>
+          <div className={new Date(a.endsAt).getTime() < now ? "day-row past" : "day-row"} key={a.id}>
             <div className="day-time">{a.time}</div>
             <div>
               <div className="day-name">

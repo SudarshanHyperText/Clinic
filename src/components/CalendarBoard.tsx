@@ -1,8 +1,9 @@
 "use client";
 
 import { addDays, format, parseISO } from "date-fns";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { bookSlotAction, moveAppointmentAction, setAppointmentStatus } from "@/lib/actions";
+import { clinicHm, clinicYmd, formatClinicTime } from "@/lib/clinicTime";
 import { statusLabel } from "@/lib/status";
 
 type Doctor = { id: string; name: string; color: string };
@@ -44,7 +45,14 @@ export function CalendarBoard({
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const [slot, setSlot] = useState<{ time: Date; doctorId: string } | null>(null);
   const [visit, setVisit] = useState<Appt | null>(null);
+  const [choice, setChoice] = useState("");
   const [patientId, setPatientId] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const placed = useMemo(() => {
     const start = new Map<string, { appt: Appt; span: number }>();
@@ -54,8 +62,10 @@ export function CalendarBoard({
       const from = new Date(a.startsAt);
       const to = new Date(a.endsAt);
       const end = to > from ? to : new Date(from.getTime() + 15 * 60 * 1000);
-      const startMin = from.getHours() * 60 + Math.floor(from.getMinutes() / 15) * 15;
-      const endMin = end.getHours() * 60 + end.getMinutes();
+      const [fromHour, fromMinute] = clinicHm(from).split(":").map(Number);
+      const [toHour, toMinute] = clinicHm(end).split(":").map(Number);
+      const startMin = fromHour * 60 + Math.floor(fromMinute / 15) * 15;
+      const endMin = toHour * 60 + toMinute;
       const covered = slotMins
         .map((mins, index) => ({ mins, index }))
         .filter((slot) => slot.mins >= startMin && slot.mins < endMin);
@@ -66,15 +76,13 @@ export function CalendarBoard({
       }
       if (!run.length) continue;
       const first = slots[run[0].index];
-      const origin = new Date(from);
-      origin.setHours(first.hour, first.minute, 0, 0);
-      const key = `${format(origin, "yyyy-MM-dd-HH-mm")}:${a.doctorId}`;
+      const key = `${clinicYmd(from)}-${String(first.hour).padStart(2, "0")}-${String(first.minute).padStart(2, "0")}:${a.doctorId}`;
       if (start.has(key) || skip.has(key)) continue;
       start.set(key, { appt: a, span: run.length });
       for (const slot of run.slice(1)) {
-        const next = new Date(from);
-        next.setHours(slots[slot.index].hour, slots[slot.index].minute, 0, 0);
-        skip.add(`${format(next, "yyyy-MM-dd-HH-mm")}:${a.doctorId}`);
+        skip.add(
+          `${clinicYmd(from)}-${String(slots[slot.index].hour).padStart(2, "0")}-${String(slots[slot.index].minute).padStart(2, "0")}:${a.doctorId}`,
+        );
       }
     }
     return { start, skip };
@@ -86,11 +94,17 @@ export function CalendarBoard({
     <>
       <div className="week-scroll">
         <table className="week-table">
+          <colgroup>
+            <col className="time-col" />
+            {days.flatMap((d) =>
+              doctors.map((doc) => <col key={`${d.toISOString()}-${doc.id}`} className="doc-col" />),
+            )}
+          </colgroup>
           <thead>
             <tr>
               <th />
               {days.map((d) => (
-                <th key={d.toISOString()} colSpan={Math.max(doctors.length, 1)}>
+                <th key={d.toISOString()} className="day-start" colSpan={Math.max(doctors.length, 1)}>
                   {format(d, "EEE d MMM")}
                 </th>
               ))}
@@ -99,8 +113,12 @@ export function CalendarBoard({
               <tr>
                 <th />
                 {days.flatMap((d) =>
-                  doctors.map((doc) => (
-                    <th key={`${d.toISOString()}-${doc.id}`} className="doc-head" style={{ color: doc.color }}>
+                  doctors.map((doc, docIndex) => (
+                    <th
+                      key={`${d.toISOString()}-${doc.id}`}
+                      className={docIndex === 0 ? "doc-head day-start" : "doc-head"}
+                      style={{ color: doc.color }}
+                    >
                       {shortDoctor(doc.name)}
                     </th>
                   )),
@@ -115,21 +133,28 @@ export function CalendarBoard({
                     {m === 0 ? format(new Date(2000, 0, 1, h, m), "h:mm a") : ""}
                   </td>
                   {days.flatMap((d) =>
-                    doctors.map((doc) => {
+                    doctors.map((doc, docIndex) => {
                     const cell = new Date(d);
                     cell.setHours(h, m, 0, 0);
-                    const key = `${format(cell, "yyyy-MM-dd-HH-mm")}:${doc.id}`;
+                    const key = `${format(d, "yyyy-MM-dd")}-${String(h).padStart(2, "0")}-${String(m).padStart(2, "0")}:${doc.id}`;
                     if (placed.skip.has(key)) return null;
                     const hit = placed.start.get(key);
                     return (
-                      <td key={key} rowSpan={hit?.span ?? 1}>
+                      <td key={key} className={docIndex === 0 ? "day-start" : undefined} rowSpan={hit?.span ?? 1}>
                         {hit ? (
                           <button
                             type="button"
-                            className="appt-pill"
+                            className={
+                              hit.appt.status === "completed" || new Date(hit.appt.endsAt).getTime() < now
+                                ? "appt-pill past"
+                                : "appt-pill"
+                            }
                             style={{ background: hit.appt.color, minHeight: hit.span * 32 }}
                             title={statusLabel(hit.appt.status)}
-                            onClick={() => setVisit(hit.appt)}
+                            onClick={() => {
+                              setChoice(hit.appt.status);
+                              setVisit(hit.appt);
+                            }}
                           >
                             {hit.appt.patientName}
                           </button>
@@ -161,11 +186,15 @@ export function CalendarBoard({
               New visit
             </h2>
             <p className="muted">
-              {format(slot.time, "EEEE d MMMM yyyy")} at {format(slot.time, "h:mm a")} — type a new name to
-              open a file, or pick someone already on the list.
+              {format(slot.time, "EEEE d MMMM yyyy")} at {format(slot.time, "h:mm a")}
+              {doctors.find((d) => d.id === slot.doctorId)?.name
+                ? ` · ${doctors.find((d) => d.id === slot.doctorId)?.name}`
+                : ""}
+              . Type a new name to open a file, or pick someone already on the list.
             </p>
             <form action={bookSlotAction}>
               <input type="hidden" name="startsAt" value={format(slot.time, "yyyy-MM-dd'T'HH:mm")} />
+              <input type="hidden" name="doctorId" value={slot.doctorId} />
               <label>Existing file (optional)</label>
               <select
                 name="patientId"
@@ -191,16 +220,6 @@ export function CalendarBoard({
                 <div>
                   <label>Email</label>
                   <input name="email" type="email" />
-                </div>
-                <div>
-                  <label>Clinician</label>
-                  <select name="doctorId" required defaultValue={slot.doctorId} key={slot.doctorId}>
-                    {doctors.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
                 </div>
                 <div>
                   <label>Minutes</label>
@@ -236,29 +255,42 @@ export function CalendarBoard({
               {visit.patientName}
             </h2>
             <p className="muted">
-              {format(new Date(visit.startsAt), "EEEE d MMM, h:mm a")} –{" "}
-              {format(new Date(visit.endsAt), "h:mm a")} · {statusLabel(visit.status)}
+              {format(new Date(visit.startsAt), "EEEE d MMM")}, {formatClinicTime(new Date(visit.startsAt))} –{" "}
+              {formatClinicTime(new Date(visit.endsAt))} · {statusLabel(visit.status)}
             </p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {(
-                [
-                  ["waiting", "In queue"],
-                  ["engaged", "With doctor"],
-                  ["completed", "Checked out"],
-                  ["cancelled", "Cancel visit"],
-                ] as const
-              )
-                .filter(([value]) => value !== visit.status)
-                .map(([value, label]) => (
-                  <form key={value} action={setAppointmentStatus}>
-                    <input type="hidden" name="id" value={visit.id} />
-                    <input type="hidden" name="status" value={value} />
-                    <button className={value === "cancelled" ? "btn btn-ghost" : "btn btn-solid"} type="submit">
-                      {label}
-                    </button>
-                  </form>
+            <form
+              action={async (formData) => {
+                await setAppointmentStatus(formData);
+                setVisit(null);
+              }}
+            >
+              <input type="hidden" name="id" value={visit.id} />
+              <input type="hidden" name="status" value={choice} />
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {(
+                  [
+                    ["waiting", "In queue"],
+                    ["engaged", "With doctor"],
+                    ["completed", "Checked out"],
+                    ["cancelled", "Cancel visit"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    className={choice === value ? "btn btn-solid" : "btn btn-ghost"}
+                    type="button"
+                    onClick={() => setChoice(value)}
+                  >
+                    {label}
+                  </button>
                 ))}
-            </div>
+              </div>
+              <div style={{ display: "flex", gap: 8, marginTop: 12, justifyContent: "flex-end" }}>
+                <button className="btn btn-solid" type="submit" disabled={!choice || choice === visit.status}>
+                  Save
+                </button>
+              </div>
+            </form>
             <form action={moveAppointmentAction} style={{ marginTop: 16 }}>
               <input type="hidden" name="id" value={visit.id} />
               <label>Move to</label>
@@ -266,7 +298,7 @@ export function CalendarBoard({
                 type="datetime-local"
                 name="startsAt"
                 required
-                defaultValue={format(new Date(visit.startsAt), "yyyy-MM-dd'T'HH:mm")}
+                defaultValue={`${clinicYmd(new Date(visit.startsAt))}T${clinicHm(new Date(visit.startsAt))}`}
               />
               <label>Minutes</label>
               <select name="duration" defaultValue={durationChoice(visit)} key={visit.id}>

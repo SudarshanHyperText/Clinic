@@ -1,8 +1,18 @@
-import { addDays, format, startOfWeek } from "date-fns";
 import Link from "next/link";
 import { CalendarBoard } from "@/components/CalendarBoard";
 import { ClashDialog } from "@/components/ClashDialog";
 import { TodayBoard } from "@/components/TodayBoard";
+import {
+  addClinicDays,
+  clinicDayStart,
+  clinicHm,
+  clinicWeekStartYmd,
+  clampClinicTime,
+  clinicYmd,
+  formatClinicDay,
+  formatClinicDayYear,
+  formatClinicTime,
+} from "@/lib/clinicTime";
 import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/session";
 
@@ -37,11 +47,13 @@ export default async function CalendarPage({
   const session = await readSession();
   if (!session) return null;
   const { from, clash } = await searchParams;
-  const weekStart = startOfWeek(from ? new Date(from) : new Date(), { weekStartsOn: 1 });
-  const weekEnd = addDays(weekStart, 7);
-  const today0 = new Date();
-  today0.setHours(0, 0, 0, 0);
-  const today1 = addDays(today0, 1);
+  const fromYmd = from && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : clinicYmd();
+  const weekStartYmd = clinicWeekStartYmd(fromYmd);
+  const weekStart = clinicDayStart(weekStartYmd);
+  const weekEnd = clinicDayStart(addClinicDays(weekStartYmd, 7));
+  const todayYmd = clinicYmd();
+  const today0 = clinicDayStart(todayYmd);
+  const today1 = clinicDayStart(addClinicDays(todayYmd, 1));
 
   const clinic = await prisma.clinic.findUnique({ where: { id: session.clinicId } });
   const slots = clinic
@@ -78,7 +90,7 @@ export default async function CalendarPage({
     }),
   ]);
 
-  const listed = todayAppts.filter((a) => a.status !== "cancelled");
+  const listed = todayAppts.filter((a) => a.status !== "cancelled" && a.status !== "completed");
   const counts = listed.length
     ? await prisma.appointment.groupBy({
         by: ["patientId"],
@@ -97,26 +109,26 @@ export default async function CalendarPage({
         <div>
           <h1>Calendar</h1>
           <p className="sub">
-            {format(weekStart, "d MMM")} – {format(addDays(weekStart, 6), "d MMM yyyy")} · click an
+            {formatClinicDay(weekStart)} – {formatClinicDayYear(clinicDayStart(addClinicDays(weekStartYmd, 6)))} · click an
             empty cell to add a visit. Each doctor has a column.
           </p>
           {clash ? <ClashDialog from={from} /> : null}
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <Link className="btn btn-ghost" href={`/desk/calendar?from=${format(addDays(weekStart, -7), "yyyy-MM-dd")}`}>
+          <Link className="btn btn-ghost" href={`/desk/calendar?from=${addClinicDays(weekStartYmd, -7)}`}>
             Prev
           </Link>
           <Link className="btn btn-ghost" href="/desk/calendar">
             Today
           </Link>
-          <Link className="btn btn-ghost" href={`/desk/calendar?from=${format(addDays(weekStart, 7), "yyyy-MM-dd")}`}>
+          <Link className="btn btn-ghost" href={`/desk/calendar?from=${addClinicDays(weekStartYmd, 7)}`}>
             Next
           </Link>
         </div>
       </div>
       <div className="week-wrap">
         <CalendarBoard
-          weekStartIso={format(weekStart, "yyyy-MM-dd")}
+          weekStartIso={weekStartYmd}
           doctors={doctors.map((d) => ({ id: d.id, name: d.name, color: d.color }))}
           patients={patients.map((p) => ({
             id: p.id,
@@ -136,17 +148,31 @@ export default async function CalendarPage({
           }))}
         />
         <TodayBoard
-          defaultTime={format(new Date(), "HH:mm")}
+          defaultTime={clampClinicTime(clinicHm(), clinic || {
+            sessionOneStart: "09:00",
+            sessionOneEnd: "14:00",
+            twoSessions: true,
+            sessionTwoStart: "17:00",
+            sessionTwoEnd: "21:00",
+          })}
+          hours={clinic || {
+            sessionOneStart: "09:00",
+            sessionOneEnd: "14:00",
+            twoSessions: true,
+            sessionTwoStart: "17:00",
+            sessionTwoEnd: "21:00",
+          }}
           doctors={doctors.map((d) => ({ id: d.id, name: d.name }))}
           rows={listed.map((a) => ({
             id: a.id,
-            time: format(a.startsAt, "h:mm a"),
+            time: formatClinicTime(a.startsAt),
             name: a.patient.name,
             doctor: /^dr\.?\s/i.test(a.doctor.name) ? a.doctor.name : `Dr. ${a.doctor.name}`,
             reason: a.notes,
             source: a.source,
             status: a.status,
             isNew: (visits.get(a.patientId) ?? 1) === 1,
+            endsAt: a.endsAt.toISOString(),
           }))}
         />
       </div>

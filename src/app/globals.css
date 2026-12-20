@@ -823,8 +823,17 @@ textarea {
 .week-table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
   min-width: 860px;
   font-size: 0.78rem;
+}
+
+.week-table .time-col {
+  width: 64px;
+}
+
+.week-table .day-start {
+  border-left: 2px solid #7f93ab;
 }
 
 .week-table th,
@@ -877,6 +886,14 @@ textarea {
   line-height: 1.2;
   cursor: pointer;
   text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appt-pill.past,
+.day-row.past {
+  opacity: 0.5;
 }
 
 .doc-head {
