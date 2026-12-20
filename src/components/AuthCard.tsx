@@ -15,7 +15,7 @@ export function AuthCard({
       <div className="panel login-card">
         <Link href="/" className="logo" style={{ marginBottom: 16 }}>
           <img src="/icon.svg" alt="" width={36} height={36} className="mark" />
-          VaidyaCare
+          vaidyaly
         </Link>
         <h1 style={{ fontFamily: "var(--font-serif)", fontWeight: 500, margin: "0 0 8px" }}>{title}</h1>
         {lede ? <p className="muted">{lede}</p> : null}

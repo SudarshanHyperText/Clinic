@@ -119,13 +119,13 @@ export function DeskChrome({
       <header className="mobile-bar">
         <Link href="/desk/calendar" className="brand">
           <img src="/icon.svg" alt="" width={34} height={34} className="brand-mark" />
-          <strong>VaidyaCare</strong>
+          <strong>vaidyaly</strong>
         </Link>
       </header>
       <aside className="desk-nav">
         <Link href="/desk/calendar" className="brand desk-brand">
           <img src="/icon.svg" alt="" width={34} height={34} className="brand-mark" />
-          <strong>VaidyaCare</strong>
+          <strong>vaidyaly</strong>
         </Link>
         <nav>
           {items.map((item) => {
