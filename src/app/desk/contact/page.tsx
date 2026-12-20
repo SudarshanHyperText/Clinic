@@ -1,33 +1,75 @@
+const POINTS = [
+  {
+    title: "Calendar",
+    body: "See the week for each doctor. Book a visit from an empty slot, move it, and open the patient from the appointment.",
+  },
+  {
+    title: "Walk-in and queue",
+    body: "Add a walk-in inside clinic hours. Mark the visit in queue, with the doctor, or checked out.",
+  },
+  {
+    title: "Patient file",
+    body: "Search by name or phone. Keep profile, appointments, and the visit history on one file.",
+  },
+  {
+    title: "Clinical record",
+    body: "Save vitals, clinical notes, completed procedures, treatment plans, and uploaded files.",
+  },
+  {
+    title: "Prescriptions",
+    body: "Write, edit, and print the prescription from the patient file.",
+  },
+  {
+    title: "Billing",
+    body: "Make the bill from a prescription, drugs, supplies, or a saved service. Print it, collect cash, UPI, or card, and edit an unpaid bill.",
+  },
+  {
+    title: "Inventory",
+    body: "Keep drugs and supplies with quantity and sale price. Stock drops when the bill is saved.",
+  },
+  {
+    title: "Services and expenses",
+    body: "Save clinic services once and pick them on the bill. Record rent, salary, and other expenses.",
+  },
+  {
+    title: "Reports",
+    body: "See income, the daily summary, amount still due, and expenses for the dates you choose.",
+  },
+  {
+    title: "Clinic settings",
+    body: "Set practice details, morning and evening hours, and the doctors who sit on the calendar.",
+  },
+  {
+    title: "Patient share link",
+    body: "The patient can open a link for their records and leave feedback.",
+  },
+];
+
 export default function ContactPage() {
   return (
     <>
       <div className="page-head">
         <div>
           <h1>About</h1>
-          <p className="sub">vaidyaly is clinic software for an Indian OPD desk.</p>
+          <p className="sub">vaidyaly keeps the clinic day in one desk.</p>
         </div>
       </div>
       <div className="about">
-        <section className="panel">
+        <section className="panel about-intro">
           <p>
-            One practice, one desk. Calendar, queue, patient files, prescriptions, billing, and
-            inventory live in the same place. The screens and name are original. This is not a
-            marketplace and it is not tied to another clinic product.
+          Vaidyaly is a clinic management software designed to make everyday work simple and organised. From appointments and patient records to prescriptions and billing, everything is managed in one place.
+
+With experience serving thousands of clients across the world, we understand what healthcare professionals need. Our goal is to help clinics save time, work smoothly, and provide better care to every patient.
           </p>
         </section>
+        <h2 className="about-provide">What we provide</h2>
         <div className="about-points">
-          <article className="panel">
-            <h2>Front desk</h2>
-            <p className="muted">Book the day, see who is waiting, and open the file from the slot.</p>
-          </article>
-          <article className="panel">
-            <h2>Clinical file</h2>
-            <p className="muted">History, notes, vitals, and prescriptions stay on the patient.</p>
-          </article>
-          <article className="panel">
-            <h2>Ledger</h2>
-            <p className="muted">Raise a bill from the last prescription. Stock drops when the invoice is saved.</p>
-          </article>
+          {POINTS.map((point) => (
+            <article className="panel" key={point.title}>
+              <h2>{point.title}</h2>
+              <p className="muted">{point.body}</p>
+            </article>
+          ))}
         </div>
         <section className="panel contact-band">
           <div>

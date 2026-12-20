@@ -91,6 +91,20 @@ export function clinicHoursLabel(hours: ClinicHours) {
   return `${span(hours.sessionOneStart, hours.sessionOneEnd)} and ${span(hours.sessionTwoStart, hours.sessionTwoEnd)}`;
 }
 
+export function clinicMinuteOptions(hours: ClinicHours) {
+  const options: string[] = [];
+  const add = (start: string, end: string) => {
+    for (let mins = minutesOf(start); mins < minutesOf(end); mins++) {
+      const hour = String(Math.floor(mins / 60)).padStart(2, "0");
+      const minute = String(mins % 60).padStart(2, "0");
+      options.push(`${hour}:${minute}`);
+    }
+  };
+  add(hours.sessionOneStart, hours.sessionOneEnd);
+  if (hours.twoSessions) add(hours.sessionTwoStart, hours.sessionTwoEnd);
+  return options;
+}
+
 export function clampClinicTime(hm: string, hours: ClinicHours) {
   if (timeInClinicHours(hm, hours)) return hm.slice(0, 5);
   const mins = minutesOf(hm.slice(0, 5));

@@ -446,7 +446,32 @@ textarea {
 .about {
   display: grid;
   gap: 16px;
-  max-width: 720px;
+  max-width: 1080px;
+}
+
+.about-intro {
+  background: #f4f8fc;
+}
+
+.about-provide {
+  margin: 4px 0 0;
+  font-size: 1.2rem;
+  color: var(--moss-deep);
+}
+
+.about-points article {
+  min-height: 100%;
+}
+
+.about-points h2 {
+  margin: 0 0 8px;
+  font-size: 1.02rem;
+  color: var(--moss-deep);
+}
+
+.about-points p {
+  margin: 0;
+  line-height: 1.5;
 }
 
 .about p {
@@ -460,6 +485,12 @@ textarea {
 }
 
 @media (min-width: 700px) {
+  .about-points {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 1040px) {
   .about-points {
     grid-template-columns: 1fr 1fr 1fr;
   }

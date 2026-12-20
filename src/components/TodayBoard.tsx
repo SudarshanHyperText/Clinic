@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { walkInAction } from "@/lib/actions";
-import { clinicHoursLabel, timeInClinicHours, type ClinicHours } from "@/lib/clinicTime";
+import { clinicHoursLabel, clinicMinuteOptions, timeInClinicHours, type ClinicHours } from "@/lib/clinicTime";
 
 type Row = {
   id: string;
@@ -33,6 +33,7 @@ export function TodayBoard({
   const [tab, setTab] = useState<"all" | "online" | "offline">("all");
   const [now, setNow] = useState(() => Date.now());
   const [hoursError, setHoursError] = useState(false);
+  const timeOptions = clinicMinuteOptions(hours);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30000);
@@ -69,7 +70,24 @@ export function TodayBoard({
           <label>Patient name</label>
           <input name="name" required />
           <label>Time</label>
-          <input name="time" type="time" required defaultValue={defaultTime} />
+          <select
+            name="time"
+            required
+            defaultValue={timeOptions.includes(defaultTime) ? defaultTime : timeOptions[0]}
+          >
+            {timeOptions.map((hm) => {
+              const [hour, minute] = hm.split(":").map(Number);
+              const label = new Date(2000, 0, 1, hour, minute).toLocaleTimeString("en-US", {
+                hour: "numeric",
+                minute: "2-digit",
+              });
+              return (
+                <option key={hm} value={hm}>
+                  {label}
+                </option>
+              );
+            })}
+          </select>
           <p className="hint">Clinic hours: {clinicHoursLabel(hours)}</p>
           {hoursError ? <p className="err">Pick a time inside clinic hours.</p> : null}
           <label>Phone number</label>
