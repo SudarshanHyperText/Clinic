@@ -21,24 +21,27 @@ const GROUPS: { title: string; items: { key: string; label: string; suffix: stri
     items: [
       { key: "profile", label: "Profile", suffix: "" },
       { key: "appointments", label: "Appointments", suffix: "/appointments", count: "appointments" },
-      { key: "comms", label: "Communications", suffix: "/comms", count: "comms" },
     ],
   },
   {
     title: "EMR",
     items: [
       { key: "vitals", label: "Vital signs", suffix: "/vitals", count: "vitals" },
+      { key: "rx", label: "Prescriptions", suffix: "/rx", count: "rx" },
       { key: "notes", label: "Clinical notes", suffix: "/notes", count: "notes" },
       { key: "plans", label: "Treatment plans", suffix: "/plans", count: "plans" },
       { key: "procedures", label: "Completed procedures", suffix: "/procedures", count: "procedures" },
       { key: "files", label: "Files", suffix: "/files", count: "files" },
-      { key: "rx", label: "Prescriptions", suffix: "/rx", count: "rx" },
       { key: "timeline", label: "Timeline", suffix: "/timeline" },
     ],
   },
   {
     title: "Billing",
     items: [{ key: "invoices", label: "Invoices", suffix: "/invoices", count: "invoices" }],
+  },
+  {
+    title: "",
+    items: [{ key: "comms", label: "Communications", suffix: "/comms", count: "comms" }],
   },
 ];
 
@@ -95,7 +98,7 @@ export function FileRail({
       <div className="rail-links">
         {GROUPS.map((g) => (
           <div key={g.title} className="rail-group">
-            <p className="rail-title">{g.title}</p>
+            {g.title ? <p className="rail-title">{g.title}</p> : null}
             {g.items.map((item) => (
               <Link
                 key={item.key}

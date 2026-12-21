@@ -42,7 +42,7 @@ export function HistoryEditor({ saved }: { saved: string[] }) {
         ))}
       </div>
       <label>Add condition</label>
-      <div style={{ display: "flex", gap: 8 }}>
+      <div className="history-add">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}

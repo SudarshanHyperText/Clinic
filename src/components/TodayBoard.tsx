@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { walkInAction } from "@/lib/actions";
 import { clinicHoursLabel, clinicMinuteOptions, timeInClinicHours, type ClinicHours } from "@/lib/clinicTime";
 
-type Row = {
+export type DayVisit = {
   id: string;
   time: string;
   name: string;
@@ -13,21 +13,92 @@ type Row = {
   source: string;
   status: string;
   isNew: boolean;
+  startsAt: string;
   endsAt: string;
+  patientId: string;
+  doctorId: string;
+  color: string;
 };
 
 type Doctor = { id: string; name: string };
 
+function DayCounts({ rows, label }: { rows: DayVisit[]; label: string }) {
+  const waiting = rows.filter((r) => r.status === "waiting").length;
+  const engaged = rows.filter((r) => r.status === "engaged").length;
+  return (
+    <div className="day-counts">
+      <div>
+        <span>{label}</span>
+        <strong className="n-today">{rows.length}</strong>
+      </div>
+      <div>
+        <span>Waiting</span>
+        <strong className="n-wait">{waiting}</strong>
+      </div>
+      <div>
+        <span>Engaged</span>
+        <strong className="n-busy">{engaged}</strong>
+      </div>
+    </div>
+  );
+}
+
+function DayList({
+  rows,
+  tab,
+  now,
+  onOpenVisit,
+}: {
+  rows: DayVisit[];
+  tab: "all" | "online" | "offline";
+  now: number;
+  onOpenVisit: (row: DayVisit) => void;
+}) {
+  const visible = rows.filter((r) => {
+    if (tab === "online") return r.source === "online";
+    if (tab === "offline") return r.source !== "online";
+    return true;
+  });
+  return (
+    <div className="day-list">
+      {visible.map((a) => (
+        <button
+          type="button"
+          className={new Date(a.endsAt).getTime() < now ? "day-row past" : "day-row"}
+          key={a.id}
+          onClick={() => onOpenVisit(a)}
+        >
+          <div className="day-time">{a.time}</div>
+          <div>
+            <div className="day-name">
+              {a.name}
+              {a.isNew ? <span className="new-mark">N</span> : null}
+            </div>
+            <div className="day-reason">{a.reason || "Visit reason not specified"}</div>
+            <div className="day-doc">{a.doctor}</div>
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function TodayBoard({
   rows,
+  dayRows,
+  dayLabel = "Today",
   doctors,
   defaultTime,
   hours,
+  onOpenVisit,
 }: {
-  rows: Row[];
+  rows: DayVisit[];
+  dayRows?: DayVisit[];
+  dayLabel?: string;
   doctors: Doctor[];
   defaultTime: string;
   hours: ClinicHours;
+  onOpenVisit: (row: DayVisit) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"all" | "online" | "offline">("all");
@@ -40,13 +111,7 @@ export function TodayBoard({
     return () => window.clearInterval(id);
   }, []);
 
-  const waiting = rows.filter((r) => r.status === "waiting").length;
-  const engaged = rows.filter((r) => r.status === "engaged").length;
-  const visible = rows.filter((r) => {
-    if (tab === "online") return r.source === "online";
-    if (tab === "offline") return r.source !== "online";
-    return true;
-  });
+  const mobileRows = dayRows ?? rows;
 
   return (
     <aside className="day-board">
@@ -125,34 +190,13 @@ export function TodayBoard({
           </button>
         ))}
       </div>
-      <div className="day-counts">
-        <div>
-          <span>Today</span>
-          <strong className="n-today">{rows.length}</strong>
-        </div>
-        <div>
-          <span>Waiting</span>
-          <strong className="n-wait">{waiting}</strong>
-        </div>
-        <div>
-          <span>Engaged</span>
-          <strong className="n-busy">{engaged}</strong>
-        </div>
+      <div className="day-desktop">
+        <DayCounts rows={rows} label="Today" />
+        <DayList rows={rows} tab={tab} now={now} onOpenVisit={onOpenVisit} />
       </div>
-      <div className="day-list">
-        {visible.map((a) => (
-          <div className={new Date(a.endsAt).getTime() < now ? "day-row past" : "day-row"} key={a.id}>
-            <div className="day-time">{a.time}</div>
-            <div>
-              <div className="day-name">
-                {a.name}
-                {a.isNew ? <span className="new-mark">N</span> : null}
-              </div>
-              <div className="day-reason">{a.reason || "Visit reason not specified"}</div>
-              <div className="day-doc">{a.doctor}</div>
-            </div>
-          </div>
-        ))}
+      <div className="day-mobile">
+        <DayCounts rows={mobileRows} label={dayLabel} />
+        <DayList rows={mobileRows} tab={tab} now={now} onOpenVisit={onOpenVisit} />
       </div>
     </aside>
   );

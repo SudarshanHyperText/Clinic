@@ -33,7 +33,7 @@ export function BillEditor({
   }
 
   return (
-    <form action={updateInvoiceAction} className="panel">
+    <form action={updateInvoiceAction} className="panel bill-edit">
       <input type="hidden" name="id" value={invoiceId} />
       {lines.map((line, i) => (
         <span key={`${line.label}-${i}`}>
@@ -45,12 +45,13 @@ export function BillEditor({
       ))}
       {lines.length === 0 ? <p className="muted">Add at least one line.</p> : null}
       {lines.map((line, i) => (
-        <p key={`${line.label}-${i}`} className="bill-edit-line">
+        <div key={`${line.label}-${i}`} className="bill-edit-line">
           <strong>{line.label}</strong>
-          <span>
+          <div className="bill-edit-qty">
             <input
               type="number"
               min={1}
+              inputMode="numeric"
               value={line.qty}
               aria-label={`${line.label} qty`}
               onChange={(e) =>
@@ -61,10 +62,11 @@ export function BillEditor({
                 )
               }
             />
-            <span>× ₹</span>
+            <span className="bill-edit-times">× ₹</span>
             <input
               type="number"
               min={0}
+              inputMode="decimal"
               value={line.rate}
               aria-label={`${line.label} rate`}
               onChange={(e) =>
@@ -73,14 +75,18 @@ export function BillEditor({
                 )
               }
             />
-            <button type="button" className="btn btn-ghost" onClick={() => setLines((cur) => cur.filter((_, j) => j !== i))}>
+            <button
+              type="button"
+              className="btn btn-ghost bill-edit-remove"
+              onClick={() => setLines((cur) => cur.filter((_, j) => j !== i))}
+            >
               Remove
             </button>
-          </span>
-        </p>
+          </div>
+        </div>
       ))}
       {services.length > 0 ? (
-        <div className="service-pick">
+        <div className="service-pick bill-edit-service">
           <select value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
             {services.map((service) => (
               <option key={service.id} value={service.id}>
@@ -95,12 +101,12 @@ export function BillEditor({
       ) : (
         <p className="hint">Save a service from New invoice first, then it can be added here.</p>
       )}
-      <p>
+      <div className="bill-edit-foot">
         <strong>Total ₹{total}</strong>
-      </p>
-      <button className="btn btn-solid" type="submit" disabled={lines.length === 0}>
-        Save bill
-      </button>
+        <button className="btn btn-solid" type="submit" disabled={lines.length === 0}>
+          Save bill
+        </button>
+      </div>
     </form>
   );
 }

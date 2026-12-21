@@ -1,10 +1,12 @@
-import { BillRowActions } from "@/components/BillRowActions";
+import Link from "next/link";
+import { BillPayBar, BillRowActions } from "@/components/BillRowActions";
 import { InvoiceComposer, type RxOffer } from "@/components/InvoiceComposer";
 import { paiseToInr } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/session";
 import { statusLabel } from "@/lib/status";
 import { format } from "date-fns";
+import { Fragment } from "react";
 
 function rxUnits(item: {
   duration?: string;
@@ -91,8 +93,47 @@ export default async function BillingPage() {
         </div>
       </div>
       <div className="grid-2 ledger-grid">
-        <section className="panel ledger-list" style={{ overflowX: "auto" }}>
-          <table className="table">
+        <section className="panel ledger-list">
+          <div className="bill-cards">
+            {invoices.map((inv) => {
+              let billLines: { label: string; qty?: number }[] = [];
+              try {
+                billLines = JSON.parse(inv.lines) as { label: string; qty?: number }[];
+              } catch {
+                billLines = [];
+              }
+              const dueRupees = Math.max(0, Math.round((inv.totalPaise - inv.paidPaise) / 100));
+              const lineText = billLines
+                .slice(0, 3)
+                .map((l) => `${l.label}${l.qty && l.qty > 1 ? ` ×${l.qty}` : ""}`)
+                .join(", ");
+              return (
+                <article className="bill-card" key={inv.id}>
+                  <div className="bill-card-top">
+                    <strong>{inv.patient.name}</strong>
+                    <div className="bill-card-meta">
+                      <span className="bill-card-amount">{paiseToInr(inv.totalPaise)}</span>
+                      <span className={inv.status === "paid" ? "chip" : "chip warn"}>
+                        {statusLabel(inv.status)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="bill-card-sub">
+                    <p className="muted">
+                      {inv.displayId} · {format(inv.createdAt, "d MMM")} · paid {paiseToInr(inv.paidPaise)}
+                    </p>
+                    <Link className="btn btn-ghost bill-print-btn" href={`/desk/billing/${inv.id}`}>
+                      Print
+                    </Link>
+                  </div>
+                  {lineText ? <p className="muted">{lineText}</p> : null}
+                  <BillRowActions id={inv.id} dueRupees={dueRupees} canEdit={inv.paidPaise === 0} />
+                  <BillPayBar id={inv.id} dueRupees={dueRupees} />
+                </article>
+              );
+            })}
+          </div>
+          <table className="table bill-table-desk">
             <thead>
               <tr>
                 <th>Bill</th>
@@ -110,38 +151,46 @@ export default async function BillingPage() {
                 } catch {
                   billLines = [];
                 }
+                const dueRupees = Math.max(0, Math.round((inv.totalPaise - inv.paidPaise) / 100));
                 return (
-                  <tr key={inv.id}>
-                    <td>
-                      {inv.displayId}
-                      <div className="muted">{format(inv.createdAt, "d MMM")}</div>
-                    </td>
-                    <td>
-                      {inv.patient.name}
-                      <div className="muted">
-                        {billLines
-                          .slice(0, 3)
-                          .map((l) => `${l.label}${l.qty && l.qty > 1 ? ` ×${l.qty}` : ""}`)
-                          .join(", ")}
-                      </div>
-                    </td>
-                    <td>
-                      {paiseToInr(inv.totalPaise)}
-                      <div className="muted">paid {paiseToInr(inv.paidPaise)}</div>
-                    </td>
-                    <td>
-                      <span className={inv.status === "paid" ? "chip" : "chip warn"}>
-                        {statusLabel(inv.status)}
-                      </span>
-                    </td>
-                    <td>
-                      <BillRowActions
-                        id={inv.id}
-                        dueRupees={Math.max(0, Math.round((inv.totalPaise - inv.paidPaise) / 100))}
-                        canEdit={inv.paidPaise === 0}
-                      />
-                    </td>
-                  </tr>
+                  <Fragment key={inv.id}>
+                    <tr>
+                      <td>
+                        {inv.displayId}
+                        <div className="muted">{format(inv.createdAt, "d MMM")}</div>
+                      </td>
+                      <td>
+                        {inv.patient.name}
+                        <div className="muted">
+                          {billLines
+                            .slice(0, 3)
+                            .map((l) => `${l.label}${l.qty && l.qty > 1 ? ` ×${l.qty}` : ""}`)
+                            .join(", ")}
+                        </div>
+                      </td>
+                      <td>
+                        {paiseToInr(inv.totalPaise)}
+                        <div className="muted">paid {paiseToInr(inv.paidPaise)}</div>
+                      </td>
+                      <td>
+                        <span className={inv.status === "paid" ? "chip" : "chip warn"}>
+                          {statusLabel(inv.status)}
+                        </span>
+                      </td>
+                      <td>
+                        <BillRowActions
+                          id={inv.id}
+                          dueRupees={dueRupees}
+                          canEdit={inv.paidPaise === 0}
+                        />
+                      </td>
+                    </tr>
+                    <tr className="bill-pay-row">
+                      <td colSpan={5}>
+                        <BillPayBar id={inv.id} dueRupees={dueRupees} />
+                      </td>
+                    </tr>
+                  </Fragment>
                 );
               })}
             </tbody>

@@ -699,6 +699,81 @@ textarea {
   align-items: start;
 }
 
+.cal-nav-week {
+  display: flex;
+  gap: 8px;
+}
+
+.cal-nav-day,
+.cal-sub-day,
+.cal-mobile-tools,
+.cal-day,
+.day-mobile {
+  display: none;
+}
+
+.cal-modal-actions,
+.cal-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cal-modal-actions {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+
+.cal-file-link {
+  display: inline-flex;
+  margin: 0 0 12px;
+}
+
+.cal-patient-picks {
+  display: grid;
+  gap: 6px;
+  max-height: 180px;
+  overflow: auto;
+  margin-top: 8px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.cal-patient-pick {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cal-patient-pick span {
+  color: var(--mute);
+  font-size: 0.78rem;
+}
+
+.cal-patient-pick:hover,
+.cal-patient-pick:focus-visible,
+.cal-patient-pick.on {
+  background: #e8f0fb;
+}
+
+.cal-patient-empty {
+  margin: 6px 4px;
+}
+
+.cal-status-actions {
+  margin-top: 0;
+}
+
 @media (min-width: 1100px) {
   .week-wrap {
     grid-template-columns: 1fr 300px;
@@ -800,8 +875,20 @@ textarea {
   display: grid;
   grid-template-columns: 78px 1fr;
   gap: 8px;
+  width: 100%;
   padding: 12px 2px;
+  border: 0;
   border-bottom: 1px solid #f0f0f0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.day-row:hover,
+.day-row:focus-visible {
+  background: #f7fafc;
 }
 
 .day-time {
@@ -1000,6 +1087,8 @@ textarea {
   gap: 0;
   margin: -18px -16px;
   min-height: calc(100vh);
+  min-width: 0;
+  max-width: 100%;
   background: var(--sand);
 }
 
@@ -1013,10 +1102,14 @@ textarea {
   background: #fff;
   border-right: 1px solid var(--line);
   padding: 16px 12px 32px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .file-body {
   padding: 18px 16px 48px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .rail-person {
@@ -1059,6 +1152,13 @@ textarea {
 .profile-split {
   display: grid;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.profile-split > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (min-width: 960px) {
@@ -1200,16 +1300,211 @@ textarea {
   margin: 0 0 4px;
 }
 
-.report-filters input,
-.report-filters select {
-  width: auto;
-  min-width: 140px;
+.report-filters > div,
+.report-kind-field {
+  min-width: 0;
+  max-width: 100%;
 }
 
-.income-view {
+.report-filters input,
+.report-filters select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.report-kind-field,
+.report-cards {
+  display: none;
+}
+
+.report-range-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.report-card {
   display: grid;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.report-card:last-child {
+  border-bottom: 0;
+}
+
+.report-card strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-card p {
+  margin: 2px 0 0;
+}
+
+.report-card-amount {
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.report-bill {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.report-bill:last-child {
+  border-bottom: 0;
+}
+
+.report-bill-top,
+.report-bill-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.report-bill-top strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-bill-top span,
+.report-bill-meta span:last-child {
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.report-bill-meta {
+  color: var(--mute);
+  font-size: 0.84rem;
+}
+
+.report-bill-meta span:last-child {
+  font-weight: 600;
+}
+
+.report-bill p {
+  margin: 0;
+}
+
+.income-view,
+.report-graphs {
+  display: grid;
+  gap: 10px;
   margin-bottom: 16px;
+}
+
+.report-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.report-head-actions .btn {
+  min-width: 108px;
+}
+
+.graph-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.graph-switch-track {
+  width: 46px;
+  height: 28px;
+  border-radius: 999px;
+  background: #c5d0de;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  transition: background 0.15s ease;
+}
+
+.graph-switch-knob {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(18, 32, 51, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.graph-switch.on .graph-switch-track {
+  background: var(--moss-deep);
+}
+
+.graph-switch.on .graph-switch-knob {
+  transform: translateX(18px);
+}
+
+.report-graph-periods {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  min-width: 0;
+}
+
+.report-graph-periods button {
+  flex: 1;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 999px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.report-graph-periods button.on {
+  background: var(--moss-deep);
+  border-color: var(--moss-deep);
+  color: #fff;
+}
+
+.report-graphs-body h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.report-graphs-body .muted {
+  margin: 4px 0 12px;
+}
+
+.col-chart.is-dense {
+  gap: 2px;
+}
+
+.col-chart.is-dense .stem {
+  width: min(10px, 80%);
+}
+
+.col-chart.is-dense span {
+  font-size: 0.62rem;
 }
 
 @media (min-width: 800px) {
@@ -1331,6 +1626,77 @@ textarea {
   margin-top: 16px;
 }
 
+.stock-table th,
+.stock-table td {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.stock-table td:first-child {
+  white-space: normal;
+}
+
+.stock-cards {
+  display: none;
+}
+
+.stock-icons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.stock-icons form {
+  margin: 0;
+}
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--moss-deep);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.icon-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-btn-danger {
+  color: #9b2c2c;
+}
+
+.service-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.service-row strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.service-row > span {
+  flex: none;
+  font-weight: 700;
+}
+
 .stock-search {
   display: grid;
   gap: 6px;
@@ -1384,10 +1750,55 @@ textarea {
   min-width: 240px;
 }
 
+.bill-actions-mobile,
+.bill-pay-row,
+.bill-cards {
+  display: none;
+}
+
+.bill-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bill-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.bill-card-amount {
+  font-weight: 700;
+}
+
+.bill-card-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.bill-card-sub p {
+  margin: 0;
+  min-width: 0;
+}
+
+.bill-print-btn {
+  flex: none;
+  padding: 8px 16px;
+  min-height: 36px;
+}
+
+.bill-card p {
+  margin: 4px 0 0;
+}
+
 .bill-action-row,
-.bill-collect,
-.bill-edit-line,
-.bill-edit-line > span {
+.bill-collect {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -1395,10 +1806,94 @@ textarea {
 }
 
 .bill-collect input,
-.bill-collect select,
-.bill-edit-line input {
+.bill-collect select {
   width: auto;
   min-width: 72px;
+}
+
+.bill-edit-head {
+  margin-bottom: 12px;
+}
+
+.bill-edit-head a {
+  color: var(--moss-deep);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.bill-edit-head h1 {
+  margin: 6px 0 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 1.45rem;
+}
+
+.bill-edit-line {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.bill-edit-line:first-of-type {
+  padding-top: 0;
+}
+
+.bill-edit-line strong {
+  font-size: 1rem;
+}
+
+.bill-edit-qty {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bill-edit-qty input {
+  width: 64px;
+  min-width: 0;
+  flex: 0 0 64px;
+  padding: 8px 6px;
+  text-align: center;
+}
+
+.bill-edit-qty input:nth-of-type(2) {
+  width: 80px;
+  flex-basis: 80px;
+}
+
+.bill-edit-times {
+  flex: none;
+  color: var(--mute);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bill-edit-remove {
+  margin-left: auto;
+  flex: none;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
+.bill-edit-service {
+  margin-top: 14px;
+}
+
+.bill-edit-foot {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.bill-edit-foot strong {
+  font-size: 1.05rem;
+}
+
+.bill-edit-foot .btn {
+  width: 100%;
 }
 
 .rx-row {
@@ -1502,6 +1997,16 @@ textarea {
   }
 }
 
+.history-add {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.history-add input {
+  min-width: 0;
+}
+
 .history-row {
   display: flex;
   align-items: center;
@@ -1583,9 +2088,30 @@ textarea {
     flex-direction: column;
   }
 
+  .people-layout {
+    align-items: stretch;
+  }
+
+  .patient-column,
+  .patient-side,
+  .add-patient {
+    width: 100%;
+  }
+
   .patient-side,
   .ledger-new {
     order: -1;
+  }
+
+  .add-patient .form-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0 10px;
+  }
+
+  .add-patient .form-grid > div:nth-child(1),
+  .add-patient .form-grid > div:nth-child(2),
+  .add-patient .form-grid > button {
+    grid-column: 1 / -1;
   }
 }
 
@@ -1734,16 +2260,141 @@ textarea {
     order: -1;
   }
 
+  .cal-nav-week,
+  .cal-sub-week,
+  .cal-week,
+  .day-desktop {
+    display: none;
+  }
+
+  .cal-nav-day,
+  .cal-view-toggle,
+  .cal-doc-chips {
+    display: flex;
+    gap: 8px;
+  }
+
+  .cal-nav-day {
+    width: 100%;
+  }
+
+  .cal-nav-day .btn {
+    flex: 1;
+  }
+
+  .cal-sub-day,
+  .cal-mobile-tools,
+  .day-mobile {
+    display: block;
+  }
+
+  .cal-mobile-tools {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .cal-view-toggle .btn {
+    flex: 1;
+  }
+
+  .cal-doc-chips {
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .cal-chip {
+    flex: none;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .cal-chip.on {
+    background: var(--moss-deep);
+    border-color: var(--moss-deep);
+    color: #fff;
+  }
+
+  .cal-board.is-week .cal-week {
+    display: block;
+  }
+
+  .cal-board.is-week .cal-day,
+  .cal-board.is-week .cal-doc-chips {
+    display: none;
+  }
+
+  .cal-day {
+    display: block;
+  }
+
   .week-scroll {
     max-height: 70vh;
   }
 
+  .day-scroll {
+    max-height: none;
+  }
+
+  .week-table.day-table {
+    min-width: 0;
+    width: 100%;
+    font-size: 0.86rem;
+  }
+
+  .week-table.day-table .time,
+  .week-table.day-table .time-col {
+    width: 72px;
+  }
+
+  .week-table.day-table .doc-head {
+    font-size: 0.82rem;
+    padding: 8px 6px;
+  }
+
+  .week-table.day-table .appt-pill {
+    font-size: 0.84rem;
+    padding: 8px;
+    white-space: normal;
+  }
+
   .cell-btn {
-    min-height: 40px;
+    min-height: 44px;
+  }
+
+  .cal-modal-back {
+    z-index: 90;
+    padding: 0;
+    align-items: stretch;
+    place-items: stretch;
+  }
+
+  .cal-modal {
+    width: 100%;
+    max-width: none;
+    min-height: 100%;
+    max-height: none;
+    border-radius: 0;
+    padding: calc(16px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .cal-modal-actions .btn,
+  .cal-status-actions .btn {
+    flex: 1;
   }
 
   .file-shell {
     margin: -14px -12px;
+    width: calc(100% + 24px);
+    max-width: calc(100% + 24px);
+    overflow-x: hidden;
   }
 
   .file-rail {
@@ -1752,12 +2403,249 @@ textarea {
     padding: 12px 12px 0;
   }
 
+  .file-body {
+    padding: 14px 12px 28px;
+  }
+
+  .rail-person {
+    min-width: 0;
+  }
+
+  .rail-person strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .rail-links {
     display: flex;
     gap: 8px;
+    width: calc(100% + 24px);
+    max-width: calc(100% + 24px);
     overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
     margin: 0 -12px;
     padding: 0 12px 12px;
+  }
+
+  .rail-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .file-body .panel,
+  .profile-split .panel {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .profile-split input,
+  .profile-split select,
+  .profile-split textarea,
+  .file-body input,
+  .file-body select,
+  .file-body textarea {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .profile-split input[type="date"],
+  .file-body input[type="date"] {
+    width: 100%;
+  }
+
+  .profile-split input[type="file"] {
+    width: 100%;
+  }
+
+  .profile-split .btn-solid {
+    width: 100%;
+  }
+
+  .history-add {
+    flex-wrap: wrap;
+  }
+
+  .history-add .btn {
+    flex: none;
+  }
+
+  .bill-actions-desk {
+    display: none;
+  }
+
+  .ledger-list {
+    overflow: visible;
+  }
+
+  .bill-table-desk,
+  .bill-pay-row {
+    display: none;
+  }
+
+  .bill-cards {
+    display: grid;
+    gap: 10px;
+  }
+
+  .bill-card {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px;
+    background: #fff;
+  }
+
+  .bill-card-top strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bill-print-btn {
+    min-height: 40px;
+    padding: 8px 18px;
+  }
+
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .stock-icons {
+    gap: 4px;
+  }
+
+  .stock-table-desk {
+    display: none;
+  }
+
+  .stock-cards {
+    display: grid;
+  }
+
+  .stock-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .stock-card strong,
+  .stock-card > span {
+    white-space: nowrap;
+  }
+
+  .stock-card > span:nth-child(2) {
+    min-width: 46px;
+  }
+
+  .stock-card > span:nth-child(3) {
+    min-width: 22px;
+    text-align: right;
+  }
+
+  .stock-card > .chip,
+  .stock-card-head > span:nth-child(4) {
+    min-width: 42px;
+    justify-content: center;
+  }
+
+  .stock-card-head > span:nth-child(5),
+  .stock-card > .stock-icons {
+    min-width: 84px;
+  }
+
+  .stock-card strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stock-card-head {
+    padding-bottom: 6px;
+    color: var(--mute);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .stock-scroll {
+    overflow-x: hidden;
+  }
+
+  .bill-actions-mobile {
+    display: block;
+    min-width: 0;
+    margin-top: 10px;
+  }
+
+  .bill-mobile-edit {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .bill-mobile-pay {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #f7fafc;
+  }
+
+  .bill-mobile-edit .btn,
+  .bill-mobile-edit form,
+  .bill-mobile-pay .btn,
+  .bill-mobile-pay select {
+    min-width: 0;
+  }
+
+  .bill-mobile-pay .btn,
+  .bill-mobile-pay select {
+    width: 100%;
+  }
+
+  .bill-mobile-edit form {
+    display: block;
+  }
+
+  .bill-edit {
+    padding-bottom: 18px;
+  }
+
+  .bill-edit-qty input {
+    width: 56px;
+    flex-basis: 56px;
+    min-height: 44px;
+  }
+
+  .bill-edit-qty input:nth-of-type(2) {
+    width: 72px;
+    flex-basis: 72px;
+  }
+
+  .bill-edit-remove {
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+
+  .bill-edit-service {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .bill-edit-service select,
+  .bill-edit-service .btn {
+    min-height: 44px;
   }
 
   .rail-title {
@@ -1784,18 +2672,127 @@ textarea {
 
   .patient-scroll {
     max-height: none;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .person-card {
+    padding: 10px 8px;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .person-card strong,
+  .person-card .muted {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .person-card .avatar,
+  .person-card .avatar-img {
+    width: 52px;
+    height: 52px;
+  }
+
+  .add-patient {
+    padding: 12px;
+  }
+
+  .add-patient h2 {
+    margin-bottom: 4px;
+  }
+
+  .add-patient .form-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0 10px;
+  }
+
+  .add-patient .form-grid > div:nth-child(1),
+  .add-patient .form-grid > div:nth-child(2),
+  .add-patient .form-grid > button {
+    grid-column: 1 / -1;
+  }
+
+  .add-patient label {
+    margin: 8px 0 4px;
+  }
+
+  .add-patient input,
+  .add-patient select {
+    padding: 8px 10px;
   }
 
   .report-filters {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .report-filters > div,
+  .report-kind-field,
+  .report-filters input,
+  .report-filters select {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .report-filters input,
   .report-filters select {
     width: 100%;
+  }
+
+  .report-filters > div:first-child,
+  .report-kind-field {
+    display: block;
+    grid-column: 1 / -1;
+  }
+
+  .report-range-chips {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-column: 1 / -1;
+  }
+
+  .report-range-chips .btn {
+    width: 100%;
+    padding-left: 8px;
+    padding-right: 8px;
+    white-space: nowrap;
+    font-size: 0.82rem;
+  }
+
+  .report-filters .btn-solid {
+    grid-column: 1 / -1;
+  }
+
+  .report-cards {
+    display: grid;
+  }
+
+  .report-filters.panel,
+  .report-layout,
+  .report-layout > div {
     min-width: 0;
+    max-width: 100%;
+  }
+
+  .report-table-desk,
+  .report-related-desk {
+    display: none;
+  }
+
+  .summary-pills {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .income-view .panel {
+    overflow: hidden;
+  }
+
+  .col-chart em {
+    font-size: 0.62rem;
   }
 
   .modal {
@@ -1850,5 +2847,11 @@ textarea {
   }
   .desk-main {
     padding: 0;
+  }
+  .report-cards {
+    display: none !important;
+  }
+  .report-table-desk {
+    display: table !important;
   }
 }

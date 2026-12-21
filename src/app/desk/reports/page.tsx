@@ -2,17 +2,19 @@ import {
   eachDayOfInterval,
   eachMonthOfInterval,
   endOfDay,
+  endOfMonth,
   endOfWeek,
   format,
   parseISO,
   startOfDay,
   startOfMonth,
   startOfWeek,
-  subMonths,
+  startOfYear,
 } from "date-fns";
 import Link from "next/link";
 import { PrintButton } from "@/components/PrintButton";
-import { inr2, paiseToInr } from "@/lib/money";
+import { ReportGraphs } from "@/components/ReportGraphs";
+import { inr2 } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/session";
 
@@ -36,41 +38,6 @@ const KINDS = [
 
 type Line = { label: string; amountPaise: number };
 
-function IncomeChart({
-  title,
-  range,
-  paid,
-  billed,
-  rows,
-}: {
-  title: string;
-  range: string;
-  paid: number;
-  billed: number;
-  rows: { label: string; billed: number; paid: number }[];
-}) {
-  const max = Math.max(1, ...rows.map((row) => row.paid));
-  return (
-    <article className="panel">
-      <h2>{title}</h2>
-      <p className="muted">
-        {range} · collected {paiseToInr(paid)} · billed {paiseToInr(billed)}
-      </p>
-      <div className="col-chart">
-        {rows.map((row) => (
-          <div key={row.label}>
-            <em>{row.paid ? paiseToInr(row.paid) : "—"}</em>
-            <div className="stem-wrap">
-              <div className="stem" style={{ height: `${Math.max(row.paid ? 6 : 0, (row.paid / max) * 100)}%` }} />
-            </div>
-            <span>{row.label}</span>
-          </div>
-        ))}
-      </div>
-    </article>
-  );
-}
-
 function parseLines(raw: string): Line[] {
   try {
     const v = JSON.parse(raw) as Line[];
@@ -78,6 +45,26 @@ function parseLines(raw: string): Line[] {
   } catch {
     return [];
   }
+}
+
+function ReportMoneyRow({
+  title,
+  amount,
+  detail,
+}: {
+  title: string;
+  amount: string;
+  detail?: string;
+}) {
+  return (
+    <div className="report-card">
+      <div>
+        <strong>{title}</strong>
+        {detail ? <p className="muted">{detail}</p> : null}
+      </div>
+      <span className="report-card-amount">{amount}</span>
+    </div>
+  );
 }
 
 export default async function ReportsPage({
@@ -98,7 +85,8 @@ export default async function ReportsPage({
   const today = new Date();
   const weekStart = startOfWeek(today, { weekStartsOn: 1 });
   const weekEnd = endOfWeek(today, { weekStartsOn: 1 });
-  const chartFrom = startOfMonth(subMonths(today, 5));
+  const yearStart = startOfYear(today);
+  const chartFrom = yearStart;
   const chartInvoices = await prisma.invoice.findMany({
     where: {
       clinicId: session.clinicId,
@@ -115,7 +103,7 @@ export default async function ReportsPage({
       paid: rows.reduce((sum, inv) => sum + inv.paidPaise, 0),
     };
   });
-  const months = eachMonthOfInterval({ start: chartFrom, end: today }).map((month) => {
+  const yearMonths = eachMonthOfInterval({ start: yearStart, end: today }).map((month) => {
     const key = format(month, "yyyy-MM");
     const rows = chartInvoices.filter((inv) => format(inv.createdAt, "yyyy-MM") === key);
     return {
@@ -126,8 +114,21 @@ export default async function ReportsPage({
   });
   const weekPaid = weekDays.reduce((sum, day) => sum + day.paid, 0);
   const weekBilled = weekDays.reduce((sum, day) => sum + day.billed, 0);
-  const monthsPaid = months.reduce((sum, month) => sum + month.paid, 0);
-  const monthsBilled = months.reduce((sum, month) => sum + month.billed, 0);
+  const yearPaid = yearMonths.reduce((sum, month) => sum + month.paid, 0);
+  const yearBilled = yearMonths.reduce((sum, month) => sum + month.billed, 0);
+  const monthStart = startOfMonth(today);
+  const monthEnd = endOfMonth(today);
+  const monthDays = eachDayOfInterval({ start: monthStart, end: monthEnd }).map((day) => {
+    const key = format(day, "yyyy-MM-dd");
+    const rows = chartInvoices.filter((inv) => format(inv.createdAt, "yyyy-MM-dd") === key);
+    return {
+      label: format(day, "d"),
+      billed: rows.reduce((sum, inv) => sum + inv.totalPaise, 0),
+      paid: rows.reduce((sum, inv) => sum + inv.paidPaise, 0),
+    };
+  });
+  const monthPaid = monthDays.reduce((sum, day) => sum + day.paid, 0);
+  const monthBilled = monthDays.reduce((sum, day) => sum + day.billed, 0);
 
   const invoices = await prisma.invoice.findMany({
     where: {
@@ -139,6 +140,9 @@ export default async function ReportsPage({
   });
 
   const todayStr = format(today, "yyyy-MM-dd");
+  const weekFrom = format(weekStart, "yyyy-MM-dd");
+  const weekTo = format(weekEnd, "yyyy-MM-dd");
+  const monthFrom = format(startOfMonth(today), "yyyy-MM-dd");
   const [payments, openInvoices, expenses] = await Promise.all([
     prisma.payment.findMany({
       where: {
@@ -222,28 +226,34 @@ export default async function ReportsPage({
           <h1>Reports</h1>
           <p className="sub">Income from the ledger — original desk reports, not a marketplace export.</p>
         </div>
-        <PrintButton />
       </div>
 
-      <section className="income-view">
-        <IncomeChart
-          title="This week"
-          range={`${format(weekStart, "d MMM")} – ${format(weekEnd, "d MMM")}`}
-          paid={weekPaid}
-          billed={weekBilled}
-          rows={weekDays}
-        />
-        <IncomeChart
-          title="Last 6 months"
-          range={`${format(chartFrom, "MMM yyyy")} – ${format(today, "MMM yyyy")}`}
-          paid={monthsPaid}
-          billed={monthsBilled}
-          rows={months}
-        />
-      </section>
+      <ReportGraphs
+        actions={<PrintButton />}
+        week={{
+          title: "This week",
+          range: `${format(weekStart, "d MMM")} – ${format(weekEnd, "d MMM")}`,
+          paid: weekPaid,
+          billed: weekBilled,
+          rows: weekDays,
+        }}
+        month={{
+          title: "This month",
+          range: `${format(monthStart, "d MMM")} – ${format(monthEnd, "d MMM")}`,
+          paid: monthPaid,
+          billed: monthBilled,
+          rows: monthDays,
+        }}
+        year={{
+          title: "This year",
+          range: `${format(yearStart, "MMM yyyy")} – ${format(today, "MMM yyyy")}`,
+          paid: yearPaid,
+          billed: yearBilled,
+          rows: yearMonths,
+        }}
+      />
 
       <form className="report-filters no-print panel" method="get">
-        <input type="hidden" name="kind" value={kind} />
         <div>
           <label>Category</label>
           <select name="cat" defaultValue={cat}>
@@ -254,6 +264,20 @@ export default async function ReportsPage({
             ))}
           </select>
         </div>
+        {cat === "income" ? (
+          <div className="report-kind-field">
+            <label>Report</label>
+            <select name="kind" defaultValue={kind}>
+              {KINDS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <input type="hidden" name="kind" value={kind} />
+        )}
         <div>
           <label>From</label>
           <input type="date" name="from" defaultValue={fromStr} />
@@ -265,9 +289,17 @@ export default async function ReportsPage({
         <button className="btn btn-solid" type="submit">
           Apply
         </button>
-        <Link className="btn btn-ghost" href={`/desk/reports?cat=${cat}&kind=${kind}&from=${todayStr}&to=${todayStr}`}>
-          Today
-        </Link>
+        <div className="report-range-chips">
+          <Link className="btn btn-ghost" href={`/desk/reports?cat=${cat}&kind=${kind}&from=${todayStr}&to=${todayStr}`}>
+            Today
+          </Link>
+          <Link className="btn btn-ghost" href={`/desk/reports?cat=${cat}&kind=${kind}&from=${weekFrom}&to=${weekTo}`}>
+            This week
+          </Link>
+          <Link className="btn btn-ghost" href={`/desk/reports?cat=${cat}&kind=${kind}&from=${monthFrom}&to=${todayStr}`}>
+            This month
+          </Link>
+        </div>
       </form>
 
       {cat === "daily" ? (
@@ -291,7 +323,12 @@ export default async function ReportsPage({
           </div>
           <h3>By payment mode</h3>
           {byMethod.size === 0 ? <p className="muted">No payment collected in this range.</p> : null}
-          <table className="table">
+          <div className="report-cards">
+            {[...byMethod.entries()].map(([method, amount]) => (
+              <ReportMoneyRow key={method} title={method} amount={inr2(amount)} />
+            ))}
+          </div>
+          <table className="table report-table-desk">
             <thead>
               <tr>
                 <th>Mode</th>
@@ -309,7 +346,23 @@ export default async function ReportsPage({
           </table>
           <h3>Bills</h3>
           {invoices.length === 0 ? <p className="muted">No bills in this range.</p> : null}
-          <table className="table">
+          <div className="report-cards">
+            {invoices.map((inv) => (
+              <article className="report-bill" key={inv.id}>
+                <div className="report-bill-top">
+                  <strong>{inv.patient.name}</strong>
+                  <span>{inr2(inv.totalPaise)}</span>
+                </div>
+                <div className="report-bill-meta">
+                  <span>
+                    {inv.displayId} · {format(inv.createdAt, "d MMM")}
+                  </span>
+                  <span>Paid {inr2(inv.paidPaise)}</span>
+                </div>
+              </article>
+            ))}
+          </div>
+          <table className="table report-table-desk">
             <thead>
               <tr>
                 <th>Bill</th>
@@ -339,7 +392,19 @@ export default async function ReportsPage({
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Amount due</h2>
           <p className="muted">Outstanding now · {inr2([...dueByPatient.values()].reduce((sum, row) => sum + row.due, 0))}</p>
           {dueByPatient.size === 0 ? <p className="muted">Nothing pending.</p> : null}
-          <table className="table">
+          <div className="report-cards">
+            {[...dueByPatient.entries()]
+              .sort((a, b) => b[1].due - a[1].due)
+              .map(([id, row]) => (
+                <ReportMoneyRow
+                  key={id}
+                  title={row.name}
+                  amount={inr2(row.due)}
+                  detail={`${row.bills} bill${row.bills === 1 ? "" : "s"}`}
+                />
+              ))}
+          </div>
+          <table className="table report-table-desk">
             <thead>
               <tr>
                 <th>Patient</th>
@@ -371,7 +436,17 @@ export default async function ReportsPage({
           </h2>
           <p className="muted">Spent {inr2(expenseTotal)}</p>
           {expenses.length === 0 ? <p className="muted">No expenses in this range.</p> : null}
-          <table className="table">
+          <div className="report-cards">
+            {expenses.map((expense) => (
+              <ReportMoneyRow
+                key={expense.id}
+                title={expense.category}
+                amount={inr2(expense.amountPaise)}
+                detail={`${format(expense.spentOn, "d MMM yyyy")}${expense.note ? ` · ${expense.note}` : ""}`}
+              />
+            ))}
+          </div>
+          <table className="table report-table-desk">
             <thead>
               <tr>
                 <th>Date</th>
@@ -442,7 +517,17 @@ export default async function ReportsPage({
                   <span>{inr2(v.cost)}</span>
                 </div>
               ))}
-              <table className="table" style={{ marginTop: 16 }}>
+              <div className="report-cards" style={{ marginTop: 16 }}>
+                {dailyRows.map(([day, v]) => (
+                  <ReportMoneyRow
+                    key={day}
+                    title={format(parseISO(day), "d MMM yyyy")}
+                    amount={inr2(v.cost)}
+                    detail={`Paid ${inr2(v.paid)}`}
+                  />
+                ))}
+              </div>
+              <table className="table report-table-desk" style={{ marginTop: 16 }}>
                 <thead>
                   <tr>
                     <th>Day</th>
@@ -469,7 +554,12 @@ export default async function ReportsPage({
 
           {kind === "monthly" ? (
             <section className="panel">
-              <table className="table">
+              <div className="report-cards">
+                {[...monthly.entries()].map(([m, v]) => (
+                  <ReportMoneyRow key={m} title={m} amount={inr2(v.cost)} detail={`Paid ${inr2(v.paid)}`} />
+                ))}
+              </div>
+              <table className="table report-table-desk">
                 <thead>
                   <tr>
                     <th>Month</th>
@@ -492,7 +582,12 @@ export default async function ReportsPage({
 
           {kind === "procedure" || kind === "product" ? (
             <section className="panel">
-              <table className="table">
+              <div className="report-cards">
+                {[...byProcedure.entries()].map(([label, amt]) => (
+                  <ReportMoneyRow key={label} title={label} amount={inr2(amt)} />
+                ))}
+              </div>
+              <table className="table report-table-desk">
                 <thead>
                   <tr>
                     <th>Line</th>
@@ -513,7 +608,12 @@ export default async function ReportsPage({
 
           {kind === "group" ? (
             <section className="panel">
-              <table className="table">
+              <div className="report-cards">
+                {[...byGroup.entries()].map(([g, amt]) => (
+                  <ReportMoneyRow key={g} title={g} amount={inr2(amt)} />
+                ))}
+              </div>
+              <table className="table report-table-desk">
                 <thead>
                   <tr>
                     <th>Group</th>
@@ -541,9 +641,30 @@ export default async function ReportsPage({
           ) : null}
 
           {(kind === "invoices" || kind === "taxed") && (
-            <section className="panel" style={{ overflowX: "auto" }}>
+            <section className="panel">
               <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Details</h2>
-              <table className="table">
+              <div className="report-cards">
+                {invoices.map((inv) => {
+                  const lines = parseLines(inv.lines);
+                  const due = Math.max(0, inv.totalPaise - inv.paidPaise);
+                  return (
+                    <article className="report-bill" key={inv.id}>
+                      <div className="report-bill-top">
+                        <strong>{inv.patient.name}</strong>
+                        <span>{inr2(inv.totalPaise)}</span>
+                      </div>
+                      <div className="report-bill-meta">
+                        <span>
+                          {inv.displayId} · {format(inv.createdAt, "d MMM yyyy")}
+                        </span>
+                        <span>{due > 0 ? `Due ${inr2(due)}` : `Paid ${inr2(inv.paidPaise)}`}</span>
+                      </div>
+                      <p className="muted">{lines.map((l) => l.label).join(", ") || "—"}</p>
+                    </article>
+                  );
+                })}
+              </div>
+              <table className="table report-table-desk">
                 <thead>
                   <tr>
                     <th>#</th>
@@ -585,7 +706,7 @@ export default async function ReportsPage({
           )}
         </div>
 
-        <aside className="panel related no-print">
+        <aside className="panel related report-related-desk no-print">
           <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Related reports</h2>
           {KINDS.map((k) => (
             <Link key={k.id} href={q({ kind: k.id })} className={kind === k.id ? "active" : ""}>

@@ -248,30 +248,59 @@ function ServiceCatalog({ services }: { services: ServiceRow[] }) {
               </button>
             </form>
           ) : (
-            <p key={service.id} className="bill-edit-line">
+            <div key={service.id} className="service-row">
               <strong>{service.name}</strong>
-              <span>
-                ₹{Math.round(service.ratePaise / 100)}
-                <button className="btn btn-ghost" type="button" onClick={() => setEditing(service.id)}>
-                  Edit
-                </button>
-                <form
-                  action={deleteServiceFeeAction}
-                  onSubmit={(event) => {
-                    if (!confirm(`Delete ${service.name}?`)) event.preventDefault();
-                  }}
-                >
-                  <input type="hidden" name="id" value={service.id} />
-                  <button className="btn btn-ghost" type="submit">
-                    Delete
-                  </button>
-                </form>
-              </span>
-            </p>
+              <span>₹{Math.round(service.ratePaise / 100)}</span>
+              <StockIcons
+                name={service.name}
+                onEdit={() => setEditing(service.id)}
+                deleteAction={deleteServiceFeeAction}
+                id={service.id}
+              />
+            </div>
           ),
         )}
       </div>
     </section>
+  );
+}
+
+function StockIcons({
+  name,
+  id,
+  onEdit,
+  deleteAction,
+}: {
+  name: string;
+  id: string;
+  onEdit: () => void;
+  deleteAction: (formData: FormData) => void | Promise<void>;
+}) {
+  return (
+    <div className="stock-icons">
+      <button type="button" className="icon-btn" aria-label={`Edit ${name}`} onClick={onEdit}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+      </button>
+      <form
+        action={deleteAction}
+        onSubmit={(event) => {
+          if (!confirm(`Delete ${name}?`)) event.preventDefault();
+        }}
+      >
+        <input type="hidden" name="id" value={id} />
+        <button type="submit" className="icon-btn icon-btn-danger" aria-label={`Delete ${name}`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16" />
+            <path d="M9 7V5h6v2" />
+            <path d="M7 7l1 13h8l1-13" />
+            <path d="M10 11v6M14 11v6" />
+          </svg>
+        </button>
+      </form>
+    </div>
   );
 }
 
@@ -288,7 +317,43 @@ function StockTable({
   if (items.length === 0) return <p className="muted">{empty}</p>;
 
   return (
-    <table className="table">
+    <>
+    <div className="stock-cards">
+      <div className="stock-card stock-card-head">
+        <span>Item</span>
+        <span>Qty</span>
+        <span>₹</span>
+        <span />
+        <span />
+      </div>
+      {items.map((item) =>
+        editing === item.id ? (
+          <StockEditForm
+            key={item.id}
+            item={item}
+            showSku={showSku}
+            onCancel={() => setEditing(null)}
+            onSaved={() => setEditing(null)}
+          />
+        ) : (
+          <div key={item.id} className="stock-card">
+            <strong>{item.name}</strong>
+            <span>
+              {item.qty} {item.unit}
+            </span>
+            <span>{Math.round(item.costPaise / 100)}</span>
+            {item.qty <= item.reorderAt ? <span className="chip warn">Low</span> : <span className="chip">OK</span>}
+            <StockIcons
+              name={item.name}
+              onEdit={() => setEditing(item.id)}
+              deleteAction={deleteInventoryAction}
+              id={item.id}
+            />
+          </div>
+        ),
+      )}
+    </div>
+    <table className="table stock-table stock-table-desk">
       <thead>
         <tr>
           <th>Item</th>
@@ -303,55 +368,12 @@ function StockTable({
           editing === item.id ? (
             <tr key={item.id}>
               <td colSpan={5}>
-                <form
-                  className="stock-edit"
-                  action={async (formData) => {
-                    await updateInventoryAction(formData);
-                    setEditing(null);
-                  }}
-                >
-                  <input type="hidden" name="id" value={item.id} />
-                  <label className="stock-field">
-                    Name
-                    <input name="name" defaultValue={item.name} required />
-                  </label>
-                  {showSku ? (
-                    <label className="stock-field">
-                      SKU
-                      <input name="sku" defaultValue={item.sku || ""} />
-                    </label>
-                  ) : (
-                    <input type="hidden" name="sku" value={item.sku || ""} />
-                  )}
-                  <label className="stock-field">
-                    Qty
-                    <input name="qty" type="number" min={0} defaultValue={item.qty} />
-                  </label>
-                  <label className="stock-field">
-                    Unit
-                    <select name="unit" defaultValue={item.unit}>
-                      {(UNITS.includes(item.unit) ? UNITS : [item.unit, ...UNITS]).map((unit) => (
-                        <option key={unit} value={unit}>
-                          {unit}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="stock-field">
-                    Reorder at
-                    <input name="reorderAt" type="number" min={0} defaultValue={item.reorderAt} />
-                  </label>
-                  <label className="stock-field">
-                    Sale ₹
-                    <input name="price" type="number" min={0} defaultValue={Math.round(item.costPaise / 100)} />
-                  </label>
-                  <button className="btn btn-solid" type="submit">
-                    Save
-                  </button>
-                  <button className="btn btn-ghost" type="button" onClick={() => setEditing(null)}>
-                    Cancel
-                  </button>
-                </form>
+                  <StockEditForm
+                    item={item}
+                    showSku={showSku}
+                    onCancel={() => setEditing(null)}
+                    onSaved={() => setEditing(null)}
+                  />
               </td>
             </tr>
           ) : (
@@ -368,27 +390,82 @@ function StockTable({
                 {item.qty <= item.reorderAt ? <span className="chip warn">Low</span> : <span className="chip">OK</span>}
               </td>
               <td>
-                <div className="bill-action-row">
-                  <button className="btn btn-ghost" type="button" onClick={() => setEditing(item.id)}>
-                    Edit
-                  </button>
-                  <form
-                    action={deleteInventoryAction}
-                    onSubmit={(event) => {
-                      if (!confirm(`Delete ${item.name}?`)) event.preventDefault();
-                    }}
-                  >
-                    <input type="hidden" name="id" value={item.id} />
-                    <button className="btn btn-ghost" type="submit">
-                      Delete
-                    </button>
-                  </form>
-                </div>
+                <StockIcons
+                  name={item.name}
+                  onEdit={() => setEditing(item.id)}
+                  deleteAction={deleteInventoryAction}
+                  id={item.id}
+                />
               </td>
             </tr>
           ),
         )}
       </tbody>
     </table>
+    </>
+  );
+}
+
+function StockEditForm({
+  item,
+  showSku,
+  onCancel,
+  onSaved,
+}: {
+  item: StockItem;
+  showSku?: boolean;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  return (
+    <form
+      className="stock-edit"
+      action={async (formData) => {
+        await updateInventoryAction(formData);
+        onSaved();
+      }}
+    >
+      <input type="hidden" name="id" value={item.id} />
+      <label className="stock-field">
+        Name
+        <input name="name" defaultValue={item.name} required />
+      </label>
+      {showSku ? (
+        <label className="stock-field">
+          SKU
+          <input name="sku" defaultValue={item.sku || ""} />
+        </label>
+      ) : (
+        <input type="hidden" name="sku" value={item.sku || ""} />
+      )}
+      <label className="stock-field">
+        Qty
+        <input name="qty" type="number" min={0} defaultValue={item.qty} />
+      </label>
+      <label className="stock-field">
+        Unit
+        <select name="unit" defaultValue={item.unit}>
+          {(UNITS.includes(item.unit) ? UNITS : [item.unit, ...UNITS]).map((unit) => (
+            <option key={unit} value={unit}>
+              {unit}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="stock-field">
+        Reorder at
+        <input name="reorderAt" type="number" min={0} defaultValue={item.reorderAt} />
+      </label>
+      <label className="stock-field">
+        Sale ₹
+        <input name="price" type="number" min={0} defaultValue={Math.round(item.costPaise / 100)} />
+      </label>
+      <button className="btn btn-solid" type="submit">
+        Save
+      </button>
+      <button className="btn btn-ghost" type="button" onClick={onCancel}>
+        Cancel
+      </button>
+    </form>
   );
 }

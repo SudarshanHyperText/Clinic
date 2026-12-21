@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { CalendarBoard } from "@/components/CalendarBoard";
+import { CalendarDesk } from "@/components/CalendarDesk";
 import { ClashDialog } from "@/components/ClashDialog";
-import { TodayBoard } from "@/components/TodayBoard";
 import {
   addClinicDays,
   clinicDayStart,
@@ -42,18 +41,21 @@ function clinicSlots(clinic: {
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; clash?: string }>;
+  searchParams: Promise<{ from?: string; clash?: string; view?: string }>;
 }) {
   const session = await readSession();
   if (!session) return null;
-  const { from, clash } = await searchParams;
+  const { from, clash, view } = await searchParams;
   const fromYmd = from && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : clinicYmd();
+  const weekView = view === "week";
   const weekStartYmd = clinicWeekStartYmd(fromYmd);
   const weekStart = clinicDayStart(weekStartYmd);
   const weekEnd = clinicDayStart(addClinicDays(weekStartYmd, 7));
   const todayYmd = clinicYmd();
   const today0 = clinicDayStart(todayYmd);
   const today1 = clinicDayStart(addClinicDays(todayYmd, 1));
+  const day0 = clinicDayStart(fromYmd);
+  const day1 = clinicDayStart(addClinicDays(fromYmd, 1));
 
   const clinic = await prisma.clinic.findUnique({ where: { id: session.clinicId } });
   const slots = clinic
@@ -66,7 +68,7 @@ export default async function CalendarPage({
         sessionTwoEnd: "21:00",
       });
 
-  const [doctors, patients, weekAppts, todayAppts] = await Promise.all([
+  const [doctors, patients, weekAppts, todayAppts, dayAppts] = await Promise.all([
     prisma.doctor.findMany({
       where: { clinicId: session.clinicId, active: true },
       orderBy: { name: "asc" },
@@ -88,33 +90,60 @@ export default async function CalendarPage({
       include: { patient: true, doctor: true },
       orderBy: { startsAt: "asc" },
     }),
+    fromYmd === todayYmd
+      ? Promise.resolve(null)
+      : prisma.appointment.findMany({
+          where: { clinicId: session.clinicId, startsAt: { gte: day0, lt: day1 } },
+          include: { patient: true, doctor: true },
+          orderBy: { startsAt: "asc" },
+        }),
   ]);
 
   const listed = todayAppts.filter((a) => a.status !== "cancelled" && a.status !== "completed");
-  const counts = listed.length
+  const dayListed = (dayAppts ?? todayAppts).filter((a) => a.status !== "cancelled" && a.status !== "completed");
+  const visitIds = [...new Set([...listed, ...dayListed].map((a) => a.patientId))];
+  const counts = visitIds.length
     ? await prisma.appointment.groupBy({
         by: ["patientId"],
         where: {
           clinicId: session.clinicId,
-          patientId: { in: listed.map((a) => a.patientId) },
+          patientId: { in: visitIds },
         },
         _count: { _all: true },
       })
     : [];
   const visits = new Map(counts.map((c) => [c.patientId, c._count._all]));
+  const toRow = (a: (typeof listed)[number]) => ({
+    id: a.id,
+    time: formatClinicTime(a.startsAt),
+    name: a.patient.name,
+    doctor: /^dr\.?\s/i.test(a.doctor.name) ? a.doctor.name : `Dr. ${a.doctor.name}`,
+    reason: a.notes,
+    source: a.source,
+    status: a.status,
+    isNew: (visits.get(a.patientId) ?? 1) === 1,
+    startsAt: a.startsAt.toISOString(),
+    endsAt: a.endsAt.toISOString(),
+    patientId: a.patientId,
+    doctorId: a.doctorId,
+    color: a.doctor.color,
+  });
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>Calendar</h1>
-          <p className="sub">
+          <p className="sub cal-sub-week">
             {formatClinicDay(weekStart)} – {formatClinicDayYear(clinicDayStart(addClinicDays(weekStartYmd, 6)))} · click an
             empty cell to add a visit. Each doctor has a column.
           </p>
+          <p className="sub cal-sub-day">
+            {formatClinicDayYear(day0)} · tap an empty slot to add a visit.
+          </p>
           {clash ? <ClashDialog from={from} /> : null}
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div className="cal-nav-week">
           <Link className="btn btn-ghost" href={`/desk/calendar?from=${addClinicDays(weekStartYmd, -7)}`}>
             Prev
           </Link>
@@ -125,10 +154,29 @@ export default async function CalendarPage({
             Next
           </Link>
         </div>
+        <div className="cal-nav-day">
+          <Link
+            className="btn btn-ghost"
+            href={`/desk/calendar?from=${addClinicDays(fromYmd, weekView ? -7 : -1)}${weekView ? "&view=week" : ""}`}
+          >
+            Prev
+          </Link>
+          <Link className="btn btn-ghost" href={weekView ? "/desk/calendar?view=week" : "/desk/calendar"}>
+            Today
+          </Link>
+          <Link
+            className="btn btn-ghost"
+            href={`/desk/calendar?from=${addClinicDays(fromYmd, weekView ? 7 : 1)}${weekView ? "&view=week" : ""}`}
+          >
+            Next
+          </Link>
+        </div>
       </div>
       <div className="week-wrap">
-        <CalendarBoard
+        <CalendarDesk
           weekStartIso={weekStartYmd}
+          dayYmd={fromYmd}
+          weekView={weekView}
           doctors={doctors.map((d) => ({ id: d.id, name: d.name, color: d.color }))}
           patients={patients.map((p) => ({
             id: p.id,
@@ -141,13 +189,12 @@ export default async function CalendarPage({
             id: a.id,
             startsAt: a.startsAt.toISOString(),
             endsAt: a.endsAt.toISOString(),
+            patientId: a.patientId,
             patientName: a.patient.name,
             doctorId: a.doctorId,
             color: a.doctor.color,
             status: a.status,
           }))}
-        />
-        <TodayBoard
           defaultTime={clampClinicTime(clinicHm(), clinic || {
             sessionOneStart: "09:00",
             sessionOneEnd: "14:00",
@@ -162,18 +209,9 @@ export default async function CalendarPage({
             sessionTwoStart: "17:00",
             sessionTwoEnd: "21:00",
           }}
-          doctors={doctors.map((d) => ({ id: d.id, name: d.name }))}
-          rows={listed.map((a) => ({
-            id: a.id,
-            time: formatClinicTime(a.startsAt),
-            name: a.patient.name,
-            doctor: /^dr\.?\s/i.test(a.doctor.name) ? a.doctor.name : `Dr. ${a.doctor.name}`,
-            reason: a.notes,
-            source: a.source,
-            status: a.status,
-            isNew: (visits.get(a.patientId) ?? 1) === 1,
-            endsAt: a.endsAt.toISOString(),
-          }))}
+          rows={listed.map(toRow)}
+          dayRows={dayListed.map(toRow)}
+          dayLabel={fromYmd === todayYmd ? "Today" : formatClinicDay(day0)}
         />
       </div>
     </>

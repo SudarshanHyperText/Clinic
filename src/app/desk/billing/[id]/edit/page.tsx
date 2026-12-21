@@ -25,10 +25,10 @@ export default async function EditBillPage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <p>
+      <div className="bill-edit-head">
         <Link href={`/desk/billing/${invoice.id}`}>Back to bill</Link>
-      </p>
-      <h1 style={{ fontFamily: "var(--font-serif)", fontWeight: 500 }}>{invoice.displayId}</h1>
+        <h1>{invoice.displayId}</h1>
+      </div>
       <BillEditor
         invoiceId={invoice.id}
         services={services.map((service) => ({
