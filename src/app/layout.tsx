@@ -20,7 +20,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "vaidyaly — clinic operations",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/logo-mark.png", apple: "/apple-icon.png" },
   description:
     "Appointments, records, billing and reminders for Indian OPD practices. Independent software — not affiliated with any marketplace.",
   manifest: "/manifest.webmanifest",

@@ -12,7 +12,7 @@ import { clinicHm, clinicYmd, parseClinicLocal, timeInClinicHours } from "./clin
 import { nextInvoiceId, nextPatientId, nextReceiptId, shareToken } from "./ids";
 import { rupeesToPaise } from "./money";
 import { prisma } from "./prisma";
-import { clearSessionCookie, readSession, requireSession, setSessionCookie } from "./session";
+import { clearSessionCookie, readSession, requireOwner, requireSession, setSessionCookie } from "./session";
 
 function refresh() {
   revalidatePath("/", "layout");
@@ -45,6 +45,7 @@ export async function loginAction(_prev: { error?: string } | null | undefined, 
   const password = String(formData.get("password") || "");
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) return { error: "No desk account for that email." };
+  if (!user.active) return { error: "This login is turned off. Ask the clinic owner." };
   if (!user.passwordHash) {
     return { error: "This account uses Google. Use Continue with Google." };
   }
@@ -151,6 +152,7 @@ export async function forgotPasswordAction(
     .toLowerCase();
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) return { error: "No desk account for that email." };
+  if (!user.active) return { error: "This login is turned off. Ask the clinic owner." };
   if (!user.passwordHash) {
     return { error: "This account uses Google. Continue with Google." };
   }
@@ -180,6 +182,7 @@ export async function resetPasswordAction(
     where: { resetTokenHash, resetExpires: { gt: new Date() } },
   });
   if (!user) return { error: "This reset link is invalid or expired." };
+  if (!user.active) return { error: "This login is turned off. Ask the clinic owner." };
   await prisma.user.update({
     where: { id: user.id },
     data: {
@@ -254,10 +257,12 @@ export async function createAppointmentAction(formData: FormData) {
 export async function walkInAction(formData: FormData) {
   const session = await requireSession();
   const name = String(formData.get("name") || "").trim();
-  const phone = String(formData.get("phone") || "").trim();
+  const rawPhone = String(formData.get("phone") || "").trim();
+  const phone = rawPhone ? tenDigitPhone(rawPhone) : "";
   const doctorId = String(formData.get("doctorId"));
   const reason = String(formData.get("reason") || "").trim();
   if (!name || !doctorId) return;
+  if (rawPhone && !phone) return;
   const time = String(formData.get("time") || clinicHm()).slice(0, 5);
   const clinic = await prisma.clinic.findUnique({ where: { id: session.clinicId } });
   if (!clinic || !timeInClinicHours(time, clinic)) return;
@@ -339,7 +344,7 @@ export async function moveAppointmentAction(formData: FormData) {
 }
 
 export async function addEncounterAction(formData: FormData) {
-  await requireSession();
+  await requireOwner();
   const patientId = String(formData.get("patientId"));
   const drugs = String(formData.get("drugs") || "")
     .split("\n")
@@ -434,7 +439,7 @@ async function moveStock(clinicId: string, lines: BillLine[], direction: 1 | -1)
 }
 
 export async function addServiceFeeAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   const name = String(formData.get("name") || "").trim();
   const ratePaise = rupeesToPaise(String(formData.get("rate") || 0));
   if (!name) return;
@@ -445,7 +450,7 @@ export async function addServiceFeeAction(formData: FormData) {
 }
 
 export async function updateServiceFeeAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   const id = String(formData.get("id") || "");
   const name = String(formData.get("name") || "").trim();
   if (!name) return;
@@ -459,7 +464,7 @@ export async function updateServiceFeeAction(formData: FormData) {
 }
 
 export async function deleteServiceFeeAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   const id = String(formData.get("id") || "");
   const fee = await prisma.serviceFee.findFirst({ where: { id, clinicId: session.clinicId } });
   if (!fee) return;
@@ -578,7 +583,7 @@ export async function sendMessageAction(formData: FormData) {
 }
 
 export async function saveClinicAction(_prev: { saved?: boolean } | null, formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   await prisma.clinic.update({
     where: { id: session.clinicId },
     data: {
@@ -603,7 +608,7 @@ export async function saveClinicAction(_prev: { saved?: boolean } | null, formDa
 }
 
 export async function renameDoctorAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   const id = String(formData.get("id"));
   const name = String(formData.get("name") || "").trim();
   if (!name) return;
@@ -614,7 +619,7 @@ export async function renameDoctorAction(formData: FormData) {
 }
 
 export async function addDoctorAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   const count = await prisma.doctor.count({ where: { clinicId: session.clinicId } });
   if (count >= 2) {
     redirect("/desk/settings?doctors=full");
@@ -632,7 +637,7 @@ export async function addDoctorAction(formData: FormData) {
 }
 
 export async function addInventoryAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   await prisma.inventoryItem.create({
     data: {
       clinicId: session.clinicId,
@@ -649,7 +654,7 @@ export async function addInventoryAction(formData: FormData) {
 }
 
 export async function setInventoryPriceAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   const id = String(formData.get("id") || "");
   const item = await prisma.inventoryItem.findFirst({
     where: { id, clinicId: session.clinicId },
@@ -663,7 +668,7 @@ export async function setInventoryPriceAction(formData: FormData) {
 }
 
 export async function updateInventoryAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   const id = String(formData.get("id") || "");
   const item = await prisma.inventoryItem.findFirst({
     where: { id, clinicId: session.clinicId },
@@ -686,7 +691,7 @@ export async function updateInventoryAction(formData: FormData) {
 }
 
 export async function deleteInventoryAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   const id = String(formData.get("id") || "");
   const item = await prisma.inventoryItem.findFirst({
     where: { id, clinicId: session.clinicId },
@@ -697,7 +702,7 @@ export async function deleteInventoryAction(formData: FormData) {
 }
 
 export async function addExpenseAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   await prisma.expense.create({
     data: {
       clinicId: session.clinicId,
@@ -796,8 +801,12 @@ async function savePublicFile(file: File) {
 }
 
 export async function updatePatientAction(_prev: { saved?: boolean } | null | undefined, formData: FormData) {
-const session = await requireSession();
+  const session = await requireSession();
   const id = String(formData.get("id"));
+  const patient = await prisma.patient.findFirst({
+    where: { id, clinicId: session.clinicId },
+  });
+  if (!patient) return;
   const photo = formData.get("photo");
   let photoPath: string | undefined;
   if (photo instanceof File && photo.size > 0) {
@@ -805,8 +814,9 @@ const session = await requireSession();
   }
   const phone = tenDigitPhone(String(formData.get("phone") || ""));
   if (!phone) return;
+  const clinical = session.role !== "RECEPTION";
   await prisma.patient.update({
-    where: { id },
+    where: { id: patient.id },
     data: {
       name: String(formData.get("name") || "").trim(),
       phone,
@@ -822,8 +832,12 @@ const session = await requireSession();
       language: String(formData.get("language") || "") || null,
       address: String(formData.get("address") || "") || null,
       allergies: String(formData.get("allergies") || "") || null,
-      conditions: JSON.stringify(formData.getAll("conditions").map(String)),
-      otherHistory: String(formData.get("otherHistory") || "") || null,
+      ...(clinical
+        ? {
+            conditions: JSON.stringify(formData.getAll("conditions").map(String)),
+            otherHistory: String(formData.get("otherHistory") || "") || null,
+          }
+        : {}),
       ...(photoPath ? { photoPath } : {}),
     },
   });
@@ -832,8 +846,12 @@ const session = await requireSession();
 }
 
 export async function saveVitalsAction(formData: FormData) {
-  await requireSession();
+  const session = await requireSession();
   const patientId = String(formData.get("patientId"));
+  const patient = await prisma.patient.findFirst({
+    where: { id: patientId, clinicId: session.clinicId },
+  });
+  if (!patient) return;
   await prisma.encounter.create({
     data: {
       patientId,
@@ -853,7 +871,7 @@ export async function saveVitalsAction(formData: FormData) {
 }
 
 export async function addProcedureAction(formData: FormData) {
-  await requireSession();
+  await requireOwner();
   const patientId = String(formData.get("patientId"));
   await prisma.encounter.create({
     data: {
@@ -874,7 +892,7 @@ export async function addProcedureAction(formData: FormData) {
 }
 
 export async function addPlanAction(formData: FormData) {
-  await requireSession();
+  await requireOwner();
   const patientId = String(formData.get("patientId"));
   await prisma.encounter.create({
     data: {
@@ -895,7 +913,7 @@ export async function addPlanAction(formData: FormData) {
 }
 
 export async function saveClinicalNoteAction(formData: FormData) {
-  await requireSession();
+  await requireOwner();
   const patientId = String(formData.get("patientId"));
   await prisma.encounter.create({
     data: {
@@ -933,7 +951,7 @@ function prescriptionItems(formData: FormData) {
 }
 
 export async function savePrescriptionAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   const patientId = String(formData.get("patientId"));
   const patient = await prisma.patient.findFirst({
     where: { id: patientId, clinicId: session.clinicId },
@@ -981,7 +999,7 @@ export async function savePrescriptionAction(formData: FormData) {
 }
 
 export async function deletePrescriptionAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   const id = String(formData.get("id"));
   const patientId = String(formData.get("patientId"));
   const rx = await prisma.prescription.findFirst({
@@ -1009,7 +1027,7 @@ export async function deletePrescriptionAction(formData: FormData) {
 }
 
 export async function uploadDocumentAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   const patientId = String(formData.get("patientId"));
   const patient = await prisma.patient.findFirst({
     where: { id: patientId, clinicId: session.clinicId },
@@ -1033,10 +1051,78 @@ export async function uploadDocumentAction(formData: FormData) {
 }
 
 export async function choosePlanAction(formData: FormData) {
-  const session = await requireSession();
+  const session = await requireOwner();
   await prisma.clinic.update({
     where: { id: session.clinicId },
     data: { plan: String(formData.get("plan") || "solo") },
+  });
+  refresh();
+}
+
+export async function addReceptionistAction(
+  _prev: { error?: string; saved?: boolean } | null | undefined,
+  formData: FormData,
+) {
+  const session = await requireOwner();
+  const name = String(formData.get("name") || "").trim();
+  const email = String(formData.get("email") || "")
+    .trim()
+    .toLowerCase();
+  const password = String(formData.get("password") || "");
+  if (name.length < 2) return { error: "Enter the receptionist name." };
+  if (!email.includes("@")) return { error: "Enter a valid email." };
+  if (password.length < 8) return { error: "Password needs at least 8 characters." };
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) return { error: "An account already exists for that email." };
+  await prisma.user.create({
+    data: {
+      clinicId: session.clinicId,
+      name,
+      email,
+      passwordHash: await bcrypt.hash(password, 10),
+      authProvider: "password",
+      role: "RECEPTION",
+      active: true,
+    },
+  });
+  refresh();
+  return { saved: true };
+}
+
+export async function resetReceptionistPasswordAction(
+  _prev: { error?: string; saved?: boolean } | null | undefined,
+  formData: FormData,
+) {
+  const session = await requireOwner();
+  const id = String(formData.get("id") || "");
+  const password = String(formData.get("password") || "");
+  if (password.length < 8) return { error: "Password needs at least 8 characters." };
+  const user = await prisma.user.findFirst({
+    where: { id, clinicId: session.clinicId, role: "RECEPTION" },
+  });
+  if (!user) return { error: "Receptionist not found." };
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      passwordHash: await bcrypt.hash(password, 10),
+      authProvider: user.googleId ? user.authProvider : "password",
+    },
+  });
+  refresh();
+  return { saved: true };
+}
+
+export async function setReceptionistActiveAction(formData: FormData) {
+  const session = await requireOwner();
+  const id = String(formData.get("id") || "");
+  const active = String(formData.get("active") || "") === "1";
+  const user = await prisma.user.findFirst({
+    where: { id, clinicId: session.clinicId, role: "RECEPTION" },
+  });
+  if (!user) return;
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { active },
   });
   refresh();
 }

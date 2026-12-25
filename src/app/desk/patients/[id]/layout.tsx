@@ -1,6 +1,8 @@
-import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { FileRail } from "@/components/FileRail";
 import { prisma } from "@/lib/prisma";
+import { canSeeClinical, patientPathAllowed } from "@/lib/roles";
 import { readSession } from "@/lib/session";
 
 export default async function PatientFileLayout({
@@ -17,6 +19,10 @@ export default async function PatientFileLayout({
     where: { id, clinicId: session.clinicId },
   });
   if (!patient) notFound();
+  const path = (await headers()).get("x-pathname") || "";
+  if (path && !patientPathAllowed(session.role, path)) {
+    redirect(`/desk/patients/${id}`);
+  }
 
   const [appointments, comms, vitals, notes, plans, procedures, files, rx, invoices] =
     await Promise.all([
@@ -54,6 +60,7 @@ export default async function PatientFileLayout({
           rx,
           invoices,
         }}
+        clinical={canSeeClinical(session.role)}
       />
       <div className="file-body">{children}</div>
     </div>

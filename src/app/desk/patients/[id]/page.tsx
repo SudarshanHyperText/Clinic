@@ -4,6 +4,7 @@ import { PhoneField } from "@/components/PhoneField";
 import { ProfileSaveForm, SaveProfileButton } from "@/components/ProfileSaveForm";
 import { BLOOD_GROUPS } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
+import { canSeeClinical } from "@/lib/roles";
 import { readSession } from "@/lib/session";
 
 export default async function PatientProfilePage({
@@ -18,7 +19,8 @@ export default async function PatientProfilePage({
     where: { id, clinicId: session.clinicId },
   });
   if (!patient) notFound();
-  const flags: string[] = patient.conditions ? JSON.parse(patient.conditions) : [];
+  const clinical = canSeeClinical(session.role);
+  const flags: string[] = clinical && patient.conditions ? JSON.parse(patient.conditions) : [];
   const bloodOptions = patient.bloodGroup && !BLOOD_GROUPS.includes(patient.bloodGroup as (typeof BLOOD_GROUPS)[number])
     ? [patient.bloodGroup, ...BLOOD_GROUPS]
     : [...BLOOD_GROUPS];
@@ -125,12 +127,14 @@ export default async function PatientProfilePage({
           <input name="photo" type="file" accept="image/*" />
           <p className="hint">JPG or PNG. Saved when you hit Save profile.</p>
         </section>
-        <section className="panel">
-          <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Medical history</h2>
-          <HistoryEditor saved={flags} />
-          <label>Other history</label>
-          <textarea name="otherHistory" defaultValue={patient.otherHistory || ""} />
-        </section>
+        {clinical ? (
+          <section className="panel">
+            <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Medical history</h2>
+            <HistoryEditor saved={flags} />
+            <label>Other history</label>
+            <textarea name="otherHistory" defaultValue={patient.otherHistory || ""} />
+          </section>
+        ) : null}
       </aside>
     </ProfileSaveForm>
   );

@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { PracticeSaveForm, SavePracticeButton } from "@/components/PracticeSaveForm";
+import { StaffDesk } from "@/components/StaffDesk";
 import { addDoctorAction, renameDoctorAction } from "@/lib/actions";
 import { accessLeftText } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
@@ -18,6 +19,11 @@ export default async function SettingsPage({
     where: { clinicId: session.clinicId },
     orderBy: { name: "asc" },
   });
+  const staff = await prisma.user.findMany({
+    where: { clinicId: session.clinicId },
+    orderBy: [{ role: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, email: true, role: true, active: true },
+  });
   if (!clinic) return null;
 
   const until =
@@ -34,7 +40,7 @@ export default async function SettingsPage({
       <div className="page-head">
         <div>
           <h1>Practice</h1>
-          <p className="sub">Hours, auto IDs, and clinicians.</p>
+          <p className="sub">Hours, auto IDs, clinicians, and staff.</p>
         </div>
       </div>
       <div className="grid-2">
@@ -142,6 +148,7 @@ export default async function SettingsPage({
           ) : null}
         </section>
       </div>
+      <StaffDesk users={staff} />
     </>
   );
 }

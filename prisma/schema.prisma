@@ -59,6 +59,7 @@ model User {
   resetTokenHash String?
   resetExpires   DateTime?
   role           String
+  active         Boolean   @default(true)
   createdAt      DateTime  @default(now())
 }
 

@@ -52,6 +52,7 @@ export function FileRail({
   gender,
   photoPath,
   counts,
+  clinical = true,
 }: {
   id: string;
   name: string;
@@ -59,9 +60,21 @@ export function FileRail({
   gender?: string | null;
   photoPath?: string | null;
   counts: FileCounts;
+  clinical?: boolean;
 }) {
   const pathname = usePathname();
   const base = `/desk/patients/${id}`;
+  const groups = clinical
+    ? GROUPS
+    : [
+        GROUPS[0],
+        {
+          title: "Care",
+          items: [{ key: "vitals", label: "Vital signs", suffix: "/vitals", count: "vitals" as const }],
+        },
+        GROUPS[2],
+        GROUPS[3],
+      ];
   const initials = name
     .split(" ")
     .map((p) => p[0])
@@ -96,7 +109,7 @@ export function FileRail({
         </div>
       </div>
       <div className="rail-links">
-        {GROUPS.map((g) => (
+        {groups.map((g) => (
           <div key={g.title} className="rail-group">
             {g.title ? <p className="rail-title">{g.title}</p> : null}
             {g.items.map((item) => (

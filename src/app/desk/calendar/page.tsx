@@ -15,6 +15,23 @@ import {
 import { prisma } from "@/lib/prisma";
 import { readSession } from "@/lib/session";
 
+function calendarHref({
+  from,
+  week,
+  paneCal,
+}: {
+  from?: string;
+  week?: boolean;
+  paneCal?: boolean;
+}) {
+  const query = new URLSearchParams();
+  if (from) query.set("from", from);
+  if (week) query.set("view", "week");
+  if (paneCal) query.set("pane", "cal");
+  const search = query.toString();
+  return search ? `/desk/calendar?${search}` : "/desk/calendar";
+}
+
 function clinicSlots(clinic: {
   sessionOneStart: string;
   sessionOneEnd: string;
@@ -41,13 +58,15 @@ function clinicSlots(clinic: {
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; clash?: string; view?: string }>;
+  searchParams: Promise<{ from?: string; clash?: string; view?: string; pane?: string }>;
 }) {
   const session = await readSession();
   if (!session) return null;
-  const { from, clash, view } = await searchParams;
+  const { from, clash, view, pane } = await searchParams;
   const fromYmd = from && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : clinicYmd();
   const weekView = view === "week";
+  const paneCal = pane === "cal";
+  const dayNavFrom = fromYmd === clinicYmd() ? undefined : fromYmd;
   const weekStartYmd = clinicWeekStartYmd(fromYmd);
   const weekStart = clinicDayStart(weekStartYmd);
   const weekEnd = clinicDayStart(addClinicDays(weekStartYmd, 7));
@@ -139,9 +158,13 @@ export default async function CalendarPage({
             empty cell to add a visit. Each doctor has a column.
           </p>
           <p className="sub cal-sub-day">
-            {formatClinicDayYear(day0)} · tap an empty slot to add a visit.
+            {paneCal
+              ? `${formatClinicDayYear(day0)} · tap an empty slot to add a visit.`
+              : `${formatClinicDayYear(day0)} · tap a name to open the visit.`}
           </p>
-          {clash ? <ClashDialog from={from} /> : null}
+          {clash ? (
+            <ClashDialog href={calendarHref({ from: fromYmd === clinicYmd() ? undefined : fromYmd, week: weekView, paneCal })} />
+          ) : null}
         </div>
         <div className="cal-nav-week">
           <Link className="btn btn-ghost" href={`/desk/calendar?from=${addClinicDays(weekStartYmd, -7)}`}>
@@ -157,26 +180,37 @@ export default async function CalendarPage({
         <div className="cal-nav-day">
           <Link
             className="btn btn-ghost"
-            href={`/desk/calendar?from=${addClinicDays(fromYmd, weekView ? -7 : -1)}${weekView ? "&view=week" : ""}`}
+            href={calendarHref({
+              from: addClinicDays(fromYmd, weekView ? -7 : -1),
+              week: weekView,
+              paneCal,
+            })}
           >
             Prev
           </Link>
-          <Link className="btn btn-ghost" href={weekView ? "/desk/calendar?view=week" : "/desk/calendar"}>
+          <Link className="btn btn-ghost" href={calendarHref({ week: weekView, paneCal })}>
             Today
           </Link>
           <Link
             className="btn btn-ghost"
-            href={`/desk/calendar?from=${addClinicDays(fromYmd, weekView ? 7 : 1)}${weekView ? "&view=week" : ""}`}
+            href={calendarHref({
+              from: addClinicDays(fromYmd, weekView ? 7 : 1),
+              week: weekView,
+              paneCal,
+            })}
           >
             Next
           </Link>
         </div>
       </div>
-      <div className="week-wrap">
+      <div className={paneCal ? "week-wrap is-cal" : "week-wrap is-list"}>
         <CalendarDesk
           weekStartIso={weekStartYmd}
           dayYmd={fromYmd}
           weekView={weekView}
+          paneCal={paneCal}
+          listHref={calendarHref({ from: dayNavFrom, week: weekView })}
+          calHref={calendarHref({ from: dayNavFrom, week: weekView, paneCal: true })}
           doctors={doctors.map((d) => ({ id: d.id, name: d.name, color: d.color }))}
           patients={patients.map((p) => ({
             id: p.id,

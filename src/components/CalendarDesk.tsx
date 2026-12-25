@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { CalendarBoard, type Appt, type Doctor, type Patient } from "@/components/CalendarBoard";
 import { TodayBoard, type DayVisit } from "@/components/TodayBoard";
@@ -9,6 +10,9 @@ export function CalendarDesk({
   weekStartIso,
   dayYmd,
   weekView,
+  paneCal,
+  listHref,
+  calHref,
   doctors,
   patients,
   appointments,
@@ -22,6 +26,9 @@ export function CalendarDesk({
   weekStartIso: string;
   dayYmd: string;
   weekView: boolean;
+  paneCal: boolean;
+  listHref: string;
+  calHref: string;
   doctors: Doctor[];
   patients: Patient[];
   appointments: Appt[];
@@ -36,10 +43,19 @@ export function CalendarDesk({
 
   return (
     <>
+      <div className="cal-pane-toggle">
+        <Link className={paneCal ? "btn btn-ghost" : "btn btn-solid"} href={listHref}>
+          List
+        </Link>
+        <Link className={paneCal ? "btn btn-solid" : "btn btn-ghost"} href={calHref}>
+          Calendar
+        </Link>
+      </div>
       <CalendarBoard
         weekStartIso={weekStartIso}
         dayYmd={dayYmd}
         weekView={weekView}
+        paneCal={paneCal}
         doctors={doctors}
         patients={patients}
         appointments={appointments}

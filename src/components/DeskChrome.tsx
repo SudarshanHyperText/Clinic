@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { logoutAction } from "@/lib/actions";
+import { isReception, roleLabel } from "@/lib/roles";
 
 const NAV = [
   { href: "/desk/calendar", label: "Calendar", icon: "calendar" },
@@ -112,20 +113,46 @@ export function DeskChrome({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const items = NAV.filter((item) => item.href !== "/desk/admin" || showAdmin);
+  const items = NAV.filter((item) => {
+    if (item.href === "/desk/admin") return showAdmin;
+    if (!isReception(role)) return true;
+    return !["/desk/reports", "/desk/office", "/desk/settings"].includes(item.href);
+  });
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [moreLeft, setMoreLeft] = useState(false);
+  const [moreRight, setMoreRight] = useState(false);
+
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const update = () => {
+      setMoreLeft(el.scrollLeft > 4);
+      setMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [items.length]);
+
+  function scrollTabs(direction: -1 | 1) {
+    tabsRef.current?.scrollBy({ left: direction * 140, behavior: "smooth" });
+  }
 
   return (
     <div className="desk-shell">
       <header className="mobile-bar">
         <Link href="/desk/calendar" className="brand">
-          <img src="/icon.svg" alt="" width={34} height={34} className="brand-mark" />
-          <strong>vaidyaly</strong>
+          <img src="/logo.png" alt="vaidyaly" className="logo-img" />
         </Link>
       </header>
       <aside className="desk-nav">
         <Link href="/desk/calendar" className="brand desk-brand">
-          <img src="/icon.svg" alt="" width={34} height={34} className="brand-mark" />
-          <strong>vaidyaly</strong>
+          <img src="/logo.png" alt="vaidyaly" className="logo-img" />
         </Link>
         <nav>
           {items.map((item) => {
@@ -141,14 +168,26 @@ export function DeskChrome({
         <form action={logoutAction} className="nav-foot">
           <p>
             {userName}
-            <small>{role.toLowerCase()}</small>
+            <small>{roleLabel(role)}</small>
           </p>
           <button type="submit">Sign out</button>
         </form>
       </aside>
       <div className="desk-main">{children}</div>
       <nav className="mobile-tabs" aria-label="Sections">
-        <div className="mobile-tabs-scroll">
+        {moreLeft ? (
+          <button
+            type="button"
+            className="mobile-tabs-hint left"
+            aria-label="Previous sections"
+            onClick={() => scrollTabs(-1)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+              <path d="M14.5 6.5 9 12l5.5 5.5" />
+            </svg>
+          </button>
+        ) : null}
+        <div className="mobile-tabs-scroll" ref={tabsRef}>
           {items.map((item) => {
             const on = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
@@ -162,6 +201,18 @@ export function DeskChrome({
             <button type="submit">Sign out</button>
           </form>
         </div>
+        {moreRight ? (
+          <button
+            type="button"
+            className="mobile-tabs-hint right"
+            aria-label="More sections"
+            onClick={() => scrollTabs(1)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+              <path d="M9.5 6.5 15 12l-5.5 5.5" />
+            </svg>
+          </button>
+        ) : null}
       </nav>
     </div>
   );

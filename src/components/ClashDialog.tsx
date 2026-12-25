@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
-export function ClashDialog({ from }: { from?: string }) {
+export function ClashDialog({ href }: { href: string }) {
   const router = useRouter();
 
   return (
@@ -13,7 +13,7 @@ export function ClashDialog({ from }: { from?: string }) {
           className="btn btn-solid"
           type="button"
           autoFocus
-          onClick={() => router.replace(from ? `/desk/calendar?from=${from}` : "/desk/calendar")}
+          onClick={() => router.replace(href)}
         >
           OK
         </button>

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { ClinicLocked } from "@/components/ClinicLocked";
 import { clinicGate, clinicIsOpen, isAdminEmail } from "@/lib/access";
+import { deskPathAllowed } from "@/lib/roles";
 import { readSession } from "@/lib/session";
 
 export default async function DeskLayout({ children }: { children: React.ReactNode }) {
@@ -15,6 +16,7 @@ export default async function DeskLayout({ children }: { children: React.ReactNo
   const path = (await headers()).get("x-pathname") || "";
   if (!open && path && path !== "/desk/locked") redirect("/desk/locked");
   if (open && path === "/desk/locked") redirect("/desk/calendar");
+  if (open && path && !deskPathAllowed(session.role, path)) redirect("/desk/calendar");
   if (!open) return <ClinicLocked clinicName={clinic.name} />;
   return (
     <AppShell session={session} showAdmin={admin}>

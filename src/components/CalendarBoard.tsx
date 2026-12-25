@@ -2,10 +2,9 @@
 
 import { addDays, format, parseISO } from "date-fns";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { bookSlotAction, moveAppointmentAction, setAppointmentStatus } from "@/lib/actions";
-import { addClinicDays, clinicHm, clinicYmd, formatClinicTime } from "@/lib/clinicTime";
+import { clinicHm, clinicYmd, formatClinicTime } from "@/lib/clinicTime";
 import { statusLabel } from "@/lib/status";
 
 export type Doctor = { id: string; name: string; color: string };
@@ -144,6 +143,7 @@ export function CalendarBoard({
   weekStartIso,
   dayYmd,
   weekView,
+  paneCal,
   doctors,
   patients,
   appointments,
@@ -154,6 +154,7 @@ export function CalendarBoard({
   weekStartIso: string;
   dayYmd: string;
   weekView: boolean;
+  paneCal: boolean;
   doctors: Doctor[];
   patients: Patient[];
   appointments: Appt[];
@@ -161,7 +162,6 @@ export function CalendarBoard({
   visit: Appt | null;
   onVisit: (appt: Appt | null) => void;
 }) {
-  const router = useRouter();
   const weekStart = parseISO(weekStartIso);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const dayDate = parseISO(dayYmd);
@@ -171,7 +171,6 @@ export function CalendarBoard({
   const [patientQuery, setPatientQuery] = useState("");
   const [doctorId, setDoctorId] = useState("");
   const [now, setNow] = useState(() => Date.now());
-  const touchX = useRef<number | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30000);
@@ -215,8 +214,12 @@ export function CalendarBoard({
   const selected = patients.find((p) => p.id === patientId);
   const matchedPatients = patients.filter((p) => patientMatches(p, patientQuery));
   const dayDoctors = doctorId ? doctors.filter((doc) => doc.id === doctorId) : doctors;
-  const dayHref = (ymd: string, week = false) =>
-    week ? `/desk/calendar?from=${ymd}&view=week` : `/desk/calendar?from=${ymd}`;
+  const dayHref = (ymd: string, week = false) => {
+    const query = new URLSearchParams({ from: ymd });
+    if (week) query.set("view", "week");
+    if (paneCal) query.set("pane", "cal");
+    return `/desk/calendar?${query.toString()}`;
+  };
 
   useEffect(() => {
     if (visit) setChoice(visit.status);
@@ -287,19 +290,7 @@ export function CalendarBoard({
         />
       </div>
 
-      <div
-        className="cal-day"
-        onTouchStart={(event) => {
-          touchX.current = event.changedTouches[0]?.clientX ?? null;
-        }}
-        onTouchEnd={(event) => {
-          if (slot || visit || touchX.current == null) return;
-          const dx = (event.changedTouches[0]?.clientX ?? touchX.current) - touchX.current;
-          touchX.current = null;
-          if (Math.abs(dx) < 60) return;
-          router.push(dayHref(addClinicDays(dayYmd, dx < 0 ? 1 : -1)));
-        }}
-      >
+      <div className="cal-day">
         <ScheduleTable
           days={[dayDate]}
           doctors={dayDoctors.length ? dayDoctors : doctors}

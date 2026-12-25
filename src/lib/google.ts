@@ -133,6 +133,10 @@ export async function signInGoogleUser(profile: {
     where: { OR: [{ googleId: profile.googleId }, { email: profile.email }] },
   });
 
+  if (user && !user.active) {
+    throw new Error("inactive");
+  }
+
   if (!user) {
     const first = profile.name.split(" ")[0] || "Clinic";
     const clinic = await prisma.clinic.create({

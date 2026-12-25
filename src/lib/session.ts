@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
 import { clinicIsOpen } from "./access";
 import { prisma } from "./prisma";
+import { isOwner } from "./roles";
 
 const COOKIE = "vd_session";
 
@@ -35,7 +36,26 @@ export async function readSession(): Promise<Session | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
-    return payload as unknown as Session;
+    const claimed = payload as unknown as Session;
+    const user = await prisma.user.findUnique({
+      where: { id: claimed.userId },
+      select: {
+        id: true,
+        clinicId: true,
+        name: true,
+        role: true,
+        email: true,
+        active: true,
+      },
+    });
+    if (!user || !user.active) return null;
+    return {
+      userId: user.id,
+      clinicId: user.clinicId,
+      name: user.name,
+      role: user.role,
+      email: user.email,
+    };
   } catch {
     return null;
   }
@@ -75,6 +95,14 @@ export async function requireSession() {
   });
   if (!clinicIsOpen(clinic, session.email)) {
     redirect("/desk/locked");
+  }
+  return session;
+}
+
+export async function requireOwner() {
+  const session = await requireSession();
+  if (!isOwner(session.role)) {
+    redirect("/desk/calendar");
   }
   return session;
 }

@@ -3,7 +3,9 @@ import { logoutAction } from "@/lib/actions";
 export function ClinicLocked({ clinicName }: { clinicName: string }) {
   return (
     <main className="locked-gate">
-      <img src="/icon.svg" alt="" width={48} height={48} />
+      <div className="logo-plate">
+        <img src="/logo.png" alt="vaidyaly" className="logo-img" />
+      </div>
       <h1>Service not active</h1>
       <p>
         {clinicName} can sign in, but the desk stays closed until payment is received. Call or

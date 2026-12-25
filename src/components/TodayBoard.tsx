@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PhoneField } from "@/components/PhoneField";
 import { walkInAction } from "@/lib/actions";
 import { clinicHoursLabel, clinicMinuteOptions, timeInClinicHours, type ClinicHours } from "@/lib/clinicTime";
 
@@ -156,7 +157,7 @@ export function TodayBoard({
           <p className="hint">Clinic hours: {clinicHoursLabel(hours)}</p>
           {hoursError ? <p className="err">Pick a time inside clinic hours.</p> : null}
           <label>Phone number</label>
-          <input name="phone" placeholder="Optional" />
+          <PhoneField required={false} />
           <label>Doctor</label>
           <select name="doctorId" required>
             {doctors.map((d) => (

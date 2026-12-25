@@ -32,8 +32,7 @@ export default function Home() {
     <div className="marketing">
       <header className="marketing-nav">
         <div className="logo">
-          <img src="/icon.svg" alt="" width={36} height={36} className="mark" />
-          vaidyaly
+          <img src="/logo.png" alt="vaidyaly" className="logo-img" />
         </div>
         <Link className="btn btn-solid" href="/login">
           Open the desk
